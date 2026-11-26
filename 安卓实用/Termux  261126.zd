@@ -1,0 +1,40 @@
+#Termux安装好后 可以用Linux命令
+
+```
+~ $ echo $PATH
+/data/data/com.termux/files/usr/bin
+~ $ dir
+storage
+~ $ cd /data/data/com.termux/files/usr/bin
+.../usr/bin $ dir
+[
+addpart
+..
+node
+..
+]
+.../usr/bin $ cd ~/storage/downloads
+```
+>`$HOME/storage` folder are symlinks to different storage folders<https://wiki.termux.com/wiki/Internal_and_external_storage>
+
+#在其它安卓应用中访问Termux内部文件
+可以在‘文件’应用左下角找到Termux的内部存储
+打开`.termux` 可以看到这里还有字体文件
+即可编辑`.termux/termux.properties`
+
+#挂载到MiXplorer
+mx底部‘加号’-最后一项‘Storage’
+-第一项‘Document provider (USB, OTG)..’
+-在‘文件’应用中选择‘Termux’
+可以正常编辑､修改
+
+#文件-Open with Termux
+会提示复制到‘downloads’
+/注:是`.termux/downloads`
+不是`.termux/storage/downloads`
+即tx的下载 而非安卓的下载
+
+#MiXplorer:‘Open in terminal’
+没有效果
+`termux.properties`中有个选项`allow-external-apps`
+但改了也没效果

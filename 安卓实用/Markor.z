@@ -8,14 +8,7 @@
 原本用mk+md (Markor+Marder)
 但mk有bug且更新太慢 所以尝试双开md
 mk+md会有两套gadgets 双开则须放弃一套
-
-打开分身后 须特殊设置方式
-*授权“访问所有文件”:
-	设置:应用:最后一项:特殊应用权限
-*设置主文件夹:
-	1.从原mk导出设置备份
-	2.通过文件管理把备份移动到`storage/999..`
-	3.在分身中导入
+/设置方式见<应用分身特殊设置>
 
 _2026年8月19日_
 Opening custom ext file causes “Open with”
