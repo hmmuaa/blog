@@ -1,8 +1,38 @@
 import'#g'
+{
+let
+data={}
+const{
+  student: {
+    age = ''
+  } = {}
+} = data
+eq(age,'')
+}
+///immutable设置DOM树中的一个值,长写法
+let
+customer={}
+if (customer.details) {
+    customer.details.car = { make: 'Toyota' };
+} else {
+    customer.details = { car: { make: 'Toyota' } };
+}
+eq(customer.details.car.make,'Toyota')
+///短/ logical nullish assignment, the short form of x = x ?? y:
+customer={}
+,(customer.details ??= {}).car = { make: 'Toyota' }; 
+eq(customer.details.car.make,'Toyota')
+///It also works nice with chaining, e.g.
+customer={}
+,((customer.details ??= {}).car ??= {}).make = 'Toyota'; 
+eq(customer.details.car.make,'Toyota')
+
+
 ///复合object initializer and destructor
 ///这种‘对象+数组复合体’会在正则匹配时产生
 let a
 a=Object.assign('abc'.split(''),{i:1,n:2.3})
+eq(inspect(a),`['a','b','c',i:1,n:2.3]`)
 eq(a,Object.assign('abc'.split(''),{i:1,n:2.3}))
 as(a!=Object.assign('abc'.split(''),{i:1,n:2.3}))
 as(a!==Object.assign('abc'.split(''),{i:1,n:2.3}))
@@ -13,7 +43,7 @@ assert.deepEqual(a,Object.assign('abc'.split(''),{i:1,n:2.3}))
 ///deepStrictEqual allows first level not same reference
 assert.deepStrictEqual(a,Object.assign('abc'.split(''),{i:1,n:2.3}))
 {
-	eq(nsp(a),`['a','b','c',i:1,n:2.3]`)
+	eq(inspect(a),`['a','b','c',i:1,n:2.3]`)
 	let i,n,r,s,t,u
 	u={0:r,1:s,2:t,i,n}=a
 	eq([r,s,t,i,n],['a','b','c',1,2.3])

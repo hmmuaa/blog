@@ -6,18 +6,18 @@ import{inspect as _nsp}from'util'
 let _
 ,g=globalThis
 ///输出表达式 用在eq中
-,nsp=(a,o)=>_nsp(a,{compact:true,breakLength:Infinity,...o})
+,inspect=(a,o)=>_nsp(a,{compact:true,breakLength:Infinity,...o})
 	.replaceAll(': ',':').replaceAll(', ',',')
 	.replaceAll('[ ','[').replaceAll(' ]',']')
 	.replaceAll('{ ','{').replaceAll(' }','}')
 	.replaceAll('] ',']')
 	.replace(' [Generator] ','[Generator]')
-,p=(...a)=>(console.log('\x1b[0;30m%s\x1b[0m',a.map(nsp).join('\n')),a[1]?a:a[0])
+,p=(...a)=>(console.log('\x1b[0;30m%s\x1b[0m',a.map(inspect).join('\n')),a[1]?a:a[0])
 // ,p=(...a)=>(l(...a),a[1]?a:a[0])
 ///forEach(log)会输出整个数组 用log1
 ,p1=a=>(p(a),a)
 ,n='p'//log function name
-Object.assign(g,{[n]:p,[n+1]:p1,nsp,logFnName:n})
+Object.assign(g,{[n]:p,[n+1]:p1,inspect,logFnName:n})
 Object.assign(g,{[n+'o']:console.log})
 
 ///assert msg非常难找
