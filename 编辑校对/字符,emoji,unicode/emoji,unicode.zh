@@ -1,3 +1,11 @@
+#特殊空格
+` `|`0020`|普通空格
+` `|`00A0`|`&nbsp;` 解决HTML忽略空格
+`​`|`200B`|`&ZeroWidthSpace;` 不空格但自动折行
+
+#正则支持
+<script>document.write('\u00A0'.match(/\s/)?'matched✓':'')</script>
+
 Overline “‾” (U+203E)  macron/长音符号 “¯” (U+00AF)
 
 Spacing Overline (‾): U+203E
@@ -86,6 +94,6 @@ U+00B6 ¶ PILCROW SIGN (&para;)
 |	 ̷|0337|Combining Short Solidus Overlay 1  ̷2
 | / | U+002F | Solidus (Standard Slash) | 1/2
 | ⧸ |U+29F8|BIG SOLIDUS
-| ⁄ | U+2044 | Fraction Slash | 1⁄2 a⁄b 123⁄4567
+| ⁄ | U+2044 | Fraction Slash | 1⁄2 a⁄b 123⁄4567 1⁄2⁄3
 | ∕ | U+2215 | Division Slash |
 | ／ | U+FF0F | Fullwidth Solidu

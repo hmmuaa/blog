@@ -31,6 +31,8 @@ Halfwidth Left Corner Bracket
 ¥|
 ￥|
 
+
+##点
           -|空格
 ::::::::::-|冒号
 ;;;;;;;;;;-|分号
@@ -62,3 +64,12 @@ app似乎默认用手机字体 QQ默认字体一致
 -在网页版中
 2027非常宽 出错 0387稍宽 2E33最窄
 网页版似乎强制用鸿蒙字体
+
+##横杠､破折号
+`‒`|`2012`|Figure Dash (matches digit width, used in numbers/phones)
+`–`|`2013`|En Dash (used for ranges and connections)
+`—`|`2014`|Em Dash (used for breaks or emphasis)
+`―`|`2015`|Horizontal Bar (quotation dash in some languages)
+`--`| |两个减号做对比
+`⸺`|`2E3A`|Two-Em Dash
+`⸻`|`2E3B`|Three-Em Dash
