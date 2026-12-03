@@ -15,6 +15,7 @@
 // @updateURL https://update.greasyfork.org/scripts/490764/Auto%20Switch%20UserAgent.meta.js
 // ==/UserScript==
 
+///欸欸:对原版有些改动
 (function () {
     'use strict';
 
