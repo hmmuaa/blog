@@ -1,0 +1,22 @@
+
+#拿到文件访问授权 :通过MiXplorer中转
+文件夹:`/storage/emulated/0/Android/data/tv.danmaku.bili/download`
+不root或使用Shizuku
+Termux不能直接拿到授权
+但mx可以拿到授权再中专给tx
+(mx怎样拿到授权..是不是用了szk..已经记不起了)
+
+给mx授权后
+‘文件’app左下角会看到‘Internal storage ⏏’
+没有注明 但其实是mx
+给tx授权时 即可通过这个入口
+
+mx中转授权
+需要给mx开‘允许后台运行’(电池管理)
+
+#配置
+1.系统安装‘Termux:API’
+	tx中运行`pkg install termux-api`
+2.`termux-saf-managedir`授权
+
+*代码是豆包辅助写的 _2026年12月4日_
