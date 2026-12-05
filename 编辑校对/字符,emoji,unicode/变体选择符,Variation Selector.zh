@@ -1,9 +1,34 @@
-|字符|顿号U+3001|句号U+3002|叹号U+FF01|逗号U+FF0C|句点U+FF0E
-|---
-|U+FE00（偏靠）|、︀|。︀|！︀|，︀|．︀
-|U+FE01（居中）|、︁|。︁|！︁|，︁|．︁
+标点符号 Unicode ＋ U+FE00 ＋ U+FE01
+， U+FF0C 左下 [，] 置中 [，︁]
+。 U+3002 左下 [。] 置中 [。︁]
+、 U+3001 左下 [、] 置中 [、︁]
+． U+FF0E 左下 [．] 置中 [．︁]
+： U+FF1A 左下 [：] 置中 [：︁]
+； U+FF1B 左下 [；] 置中 [；︁]
+！ U+FF01 居左 [！] 置中 [！︁]
+？ U+FF1F 居左 [？] 置中 [？︁]
+“ U+201C 非全宽 [“] 全宽 [“︁]
+” U+201D 非全宽 [”] 全宽 [”︁]
+‘ U+2018 非全宽 [‘] 全宽 [‘︁]
+’ U+2019 非全宽 [’] 全宽 [’︁]
+以上序列遵循 Unicode 16.0 标准化变体
 
-|字符|全角数字0 U+FF10|冒号U+FF1A|分号U+FF1B|问号U+FF1F
-|---
-|VS01 U+FE00|０︀（斜杠0）|：︀（偏靠）|；︀（偏靠）|？︀（偏靠）
-|VS02 U+FE01|不适用|：︁（居中）|；︁（居中）|？︁（居中）
+*从[霞鹜文楷](blob:https://github.com/26b113e1-fba7-4e0e-9da5-455de1627e43)复制
+
+‘思源黑体’引号‘全宽/非全宽’与[标准](https://www.unicode.org/Public/16.0.0/ucd/StandardizedVariants.txt)相反；
+‘霞鹜文楷’则正确。
+/AI建议：
+>CSS / 网页排版：使用 OpenType 字体特性属性直接强制指定字形宽度，这在所有版本的思源黑体中都是统一且正确的：
+• 强制半角（西文）：font-feature-settings: "pwid" 1;（或 font-variant-east-asian: proportional-width;）
+• 强制全角（中文）：font-feature-settings: "fwid" 1;（或 font-variant-east-asian: full-width;）
+
+#直角引号
+｢｣ U+FF62 U+FF63
+Halfwidth Left Corner Bracket
+实用中｣容易混进正文 不如>清晰
+
+>需要网页/排版软件挤压标点：保持文本为标准的 U+300C「 和 U+300D」，在 CSS 中通过 font-feature-settings: "hwid" 1; 或 font-feature-settings: "halt" 1; 来控制视觉宽度，避免破坏文本的可搜索性与语义。
+思源黑体需通过 OpenType 布局特性（Layout Features） 来实现的，而不是 Unicode 变体：
+• hwid（Half Widths，半角字形）：在思源黑体中，为 U+300C「 启用 hwid 特性，会直接将其替换为和 U+FF62 ｢ 视觉一致的半角字形（所有地区版本 SC/TC/JP 表现一致，不存在反向 Bug）。
+• pwid（Proportional Widths，比例宽度）：同样可以将「」调整为更紧凑的比例字形，常用于标点挤压（Mojikumi）。
+• halt / vhal（Alternate Half Widths）：仅改变字形的排印前进宽度（Advance Width，即砍掉多余的空白留白），而不改变字形本身的轮廓。

@@ -1,13 +1,10 @@
-｢｣ U+FF62 U+FF63
-Halfwidth Left Corner Bracket
-实用中｣容易混进正文 不如>清晰
+（更多参考<变体选择符>)
 
 半角的直角引号来自日文的半角片假名
 原本是和半角片假名配合使用的
 原则上是占半个汉字的宽度
 和半角句号`｡` 半角顿号`､` 半角平假名中点`･`
 是邻居
-(引号见专门文件整理)
 
 (https://zh.wikipedia.org/wiki/顿号)
 在 Unicode 字符是 U+3001： 
@@ -71,5 +68,6 @@ app似乎默认用手机字体 QQ默认字体一致
 `—`|`2014`|Em Dash (used for breaks or emphasis)
 `―`|`2015`|Horizontal Bar (quotation dash in some languages)
 `--`| |两个减号做对比
+`——`| |中文输入法破折号（两个‘Em Dash’）
 `⸺`|`2E3A`|Two-Em Dash
 `⸻`|`2E3B`|Three-Em Dash

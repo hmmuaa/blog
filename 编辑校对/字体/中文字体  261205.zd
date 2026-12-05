@@ -1,0 +1,12 @@
+##微软雅黑 _2026年12月5日_
+因为过去对‘微软雅黑’的评价非常好，
+所以在手机上又找来试了一下。
+实际来看，雅黑是对低分屏优化极好；
+在手机的高分屏上，如知乎网友评价，
+有字上下不齐的问题。
+
+#下载和配置
+从[gh](https://github.com/fernvenue/microsoft-yahei)下载`msyhsl.ttc`
+*‘sl’即‘Semi Light’ 与安卓的‘Regular’相当
+下载的`.ttc`是字体集合，可能不能直接用，
+搜索一个[‘ttc to ttf’在线工具](https://transfonter.org/ttc-unpack)进行转换
