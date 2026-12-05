@@ -30,5 +30,5 @@ Halfwidth Left Corner Bracket
 >需要网页/排版软件挤压标点：保持文本为标准的 U+300C「 和 U+300D」，在 CSS 中通过 font-feature-settings: "hwid" 1; 或 font-feature-settings: "halt" 1; 来控制视觉宽度，避免破坏文本的可搜索性与语义。
 思源黑体需通过 OpenType 布局特性（Layout Features） 来实现的，而不是 Unicode 变体：
 • hwid（Half Widths，半角字形）：在思源黑体中，为 U+300C「 启用 hwid 特性，会直接将其替换为和 U+FF62 ｢ 视觉一致的半角字形（所有地区版本 SC/TC/JP 表现一致，不存在反向 Bug）。
-• pwid（Proportional Widths，比例宽度）：同样可以将「」调整为更紧凑的比例字形，常用于标点挤压（Mojikumi）。
-• halt / vhal（Alternate Half Widths）：仅改变字形的排印前进宽度（Advance Width，即砍掉多余的空白留白），而不改变字形本身的轮廓。
+• pwid（Proportional Widths，*比例宽度*）：同样可以将「」调整为更紧凑的比例字形，常用于标点挤压（Mojikumi）。
+• halt / vhal（Alternate Half Widths）：仅改变字形的*排印前进宽度*（Advance Width，即砍掉多余的空白留白），而不改变字形本身的轮廓。
