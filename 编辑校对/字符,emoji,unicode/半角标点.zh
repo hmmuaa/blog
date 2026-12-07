@@ -56,7 +56,7 @@ A/公文也用‘半角标点’，参考：
 ‧‧‧‧‧‧‧‧‧‧-|2027 HYPHENATION POINT 出错弃用 ‧‧
 ··········-|0387 GREEK ANO TELEIA 不稳定
 ⸱⸱⸱⸱⸱⸱⸱⸱⸱⸱-|2E31 WORD SEPARATOR MIDDLE DOT
-⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅-|22C5 DOT OPERATOR
+⋅⋅⋅⋅⋅⋅⋅⋅⋅⋅-|22C5|DOT OPERATOR/数学,点乘号
 ᐧᐧᐧᐧᐧᐧᐧᐧᐧᐧ-|1427 CANADIAN SYLLABICS FINAL MIDDLE DOT
 ˙˙˙˙˙˙˙˙˙˙-|02D9 DOT ABOVE
 ∙∙∙∙∙∙∙∙∙∙-|2219 BULLET OPERATOR

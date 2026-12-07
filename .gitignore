@@ -26,3 +26,6 @@
 **/.obsidian/
 **/.trash/
 #obsidian
+
+**/fonts/
+#编辑器用的 自己没必要同步了
