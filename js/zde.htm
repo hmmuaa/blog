@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <title>轻量 Markdown 编辑器</title>
+  <title>ZD编辑器 / zde</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -54,6 +54,10 @@
     #filename { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     #status { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #status.error { color: #d14b4b; }
+    #status.notice { color: #c58a24; }
+    #undoButton, #redoButton, #selectionButton { touch-action: none; user-select: none; -webkit-user-select: none; }
+    #undoButton:active, #redoButton:active, #selectionButton:active { background: var(--button-hover); }
+    #selectionUnitDistance, #selectionRepeatInterval { width: 78px; min-height: 32px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); font: inherit; }
     #workspace { display: flex; flex: 1; min-height: 0; overflow: hidden; }
     #sidebar { display: none; }
     #sidebarHeader { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
@@ -114,8 +118,16 @@
     <div id="settingsFileList"><div class="empty">打开文件夹后，在这里选择文件。</div></div>
     <label class="settingRow"><input id="symbolsEnabled" type="checkbox" checked> 启用全部符号转换</label>
     <div id="symbolRuleSettings" class="settingRules"></div>
+    <div class="settingSectionTitle">滑动选区</div>
+    <label class="settingRow">滑动选区单位距离（屏幕短边的1%）
+      <input id="selectionUnitDistance" type="number" min="0.1" step="any" value="10">
+    </label>
+    <label class="settingRow">停在屏幕边缘，继续选区时间间隔（秒）
+      <input id="selectionRepeatInterval" type="number" min="0.01" step="0.01" value="0.5">
+    </label>
+    <p class="settingsNote">每移动一个单位距离执行一次选区操作；进入屏幕边缘区域后按设定间隔重复。屏幕边缘区域宽度为1.5个单位距离。</p>
     <div class="settingSectionTitle">编辑器显示</div>
-    <label class="settingRow"><input id="lineNumbersEnabled" type="checkbox" checked> 显示行号栏</label>
+    <label class="settingRow"><input id="lineNumbersEnabled" type="checkbox"> 显示行号栏</label>
     <div class="settingSectionTitle">自定义字体</div>
     <div class="settingRow" role="group" aria-label="字号计算方式">
       <label><input type="radio" name="fontSizeMode" value="chars" checked> 每行字数</label>
@@ -172,8 +184,11 @@
     <div id="toolRow">
       <button id="dockSettingsButton" type="button"><span class="toolIcon">⚙</span><span class="toolLabel">设置</span></button>
       <button id="debugButton" type="button"><span class="toolIcon">ⓘ</span><span class="toolLabel">调试</span></button>
+      <button id="redoButton" type="button" aria-label="重做；上滑连续重做"><span class="toolIcon">↪</span><span class="toolLabel">重做</span></button>
+      <button id="undoButton" type="button" aria-label="撤销；上滑连续撤销"><span class="toolIcon">↶</span><span class="toolLabel">撤销</span></button>
       <button id="indentButton" type="button" aria-label="向右滑缩进，向左滑反缩进"><span id="indentGlyph">⇤ ⇥</span><span class="toolLabel">缩进</span></button>
       <button id="boldButton" type="button"><span class="toolIcon"><b>B</b></span><span class="toolLabel">加粗</span></button>
+      <button id="selectionButton" type="button" aria-label="滑动选区；点击选择到文档末尾"><span class="toolIcon">↔</span><span class="toolLabel">选区</span></button>
       <button id="italicButton" type="button"><span class="toolIcon"><i>I</i></span><span class="toolLabel">斜体</span></button>
       <button id="headingButton" type="button"><span class="toolIcon">H</span><span class="toolLabel">标题</span></button>
       <button id="quoteButton" type="button"><span class="toolIcon">❞</span><span class="toolLabel">引用</span></button>
@@ -187,8 +202,6 @@
       <button id="hrButton" type="button">分隔线</button>
       <button id="unorderedListButton" type="button">无序列表</button>
       <button id="orderedListButton" type="button">有序列表</button>
-      <button id="undoButton" type="button">撤销</button>
-      <button id="redoButton" type="button">重做</button>
       <button id="showBrowserBarButton" type="button">隐藏网址栏</button>
     </div>
   </nav>
@@ -303,7 +316,7 @@
       }
       throw error;
     }
-    const [{ basicSetup }, { undo, redo }, { EditorView, Decoration, ViewPlugin, WidgetType },
+    const [{ basicSetup }, { undo, redo, selectCharLeft, selectCharRight, selectLineUp, selectLineDown, selectDocEnd }, { EditorView, Decoration, ViewPlugin, WidgetType },
       { markdown }, { indentUnit }, { EditorState, StateEffect }, { tags }] = modules;
 
     // ==================== 可配置的编辑器行为 ====================
@@ -340,7 +353,8 @@
       highlighting: {
         headingMarkerColor: "Silver"
       },
-      display: { lineNumbers: true }
+      display: { lineNumbers: false },
+      selection: { unitDistance: 10, repeatInterval: 0.5 }
     };
 
     const DEFAULT_SETTINGS = {
@@ -353,7 +367,9 @@
       fontFileName: "",
       fontSizeMode: "chars",
       fontSizeValues: { em: 1, chars: 22.2 },
-      lineNumbers: true
+      lineNumbers: false,
+      selectionUnitDistance: 10,
+      selectionRepeatInterval: 0.5
     };
     let customSettings = {};
     const SETTINGS_STORAGE_KEY = "lightweight-markdown-editor-settings-v2";
@@ -373,6 +389,8 @@
       EDITOR_CONFIG.font.sizeMode = merged.fontSizeMode;
       EDITOR_CONFIG.font.sizeValues = { ...DEFAULT_SETTINGS.fontSizeValues, ...merged.fontSizeValues };
       EDITOR_CONFIG.display.lineNumbers = merged.lineNumbers;
+      EDITOR_CONFIG.selection.unitDistance = Number(merged.selectionUnitDistance) > 0 ? Number(merged.selectionUnitDistance) : DEFAULT_SETTINGS.selectionUnitDistance;
+      EDITOR_CONFIG.selection.repeatInterval = Number(merged.selectionRepeatInterval) > 0 ? Number(merged.selectionRepeatInterval) : DEFAULT_SETTINGS.selectionRepeatInterval;
     }
 
     function getCustomSettings() {
@@ -384,7 +402,9 @@
         angleUrlsEnabled: EDITOR_CONFIG.urls.angleEnabled,
         headingMarkerColor: EDITOR_CONFIG.highlighting.headingMarkerColor,
         fontFileName: EDITOR_CONFIG.font.selectedFile,
-        lineNumbers: EDITOR_CONFIG.display.lineNumbers
+        lineNumbers: EDITOR_CONFIG.display.lineNumbers,
+        selectionUnitDistance: EDITOR_CONFIG.selection.unitDistance,
+        selectionRepeatInterval: EDITOR_CONFIG.selection.repeatInterval
       };
     }
 
@@ -470,6 +490,30 @@
         saveSymbolSettings();
         applyHeadingMarkerColor();
       };
+      const selectionUnitDistanceInput = $("#selectionUnitDistance");
+      selectionUnitDistanceInput.value = String(EDITOR_CONFIG.selection.unitDistance);
+      selectionUnitDistanceInput.onchange = () => {
+        const value = Number(selectionUnitDistanceInput.value);
+        if (!Number.isFinite(value) || value <= 0) {
+          selectionUnitDistanceInput.value = String(EDITOR_CONFIG.selection.unitDistance);
+          return;
+        }
+        EDITOR_CONFIG.selection.unitDistance = value;
+        customSettings.selectionUnitDistance = value;
+        saveSettings();
+      };
+      const selectionRepeatIntervalInput = $("#selectionRepeatInterval");
+      selectionRepeatIntervalInput.value = String(EDITOR_CONFIG.selection.repeatInterval);
+      selectionRepeatIntervalInput.onchange = () => {
+        const value = Number(selectionRepeatIntervalInput.value);
+        if (!Number.isFinite(value) || value <= 0) {
+          selectionRepeatIntervalInput.value = String(EDITOR_CONFIG.selection.repeatInterval);
+          return;
+        }
+        EDITOR_CONFIG.selection.repeatInterval = value;
+        customSettings.selectionRepeatInterval = value;
+        saveSettings();
+      };
       const lineNumbersInput = $("#lineNumbersEnabled");
       lineNumbersInput.checked = EDITOR_CONFIG.display.lineNumbers;
       lineNumbersInput.onchange = () => {
@@ -503,8 +547,27 @@
         applyEditorAppearance();
         saveSettings();
       };
+      let fontSizeSaveTimer;
+      fontSizeInput.oninput = () => {
+        clearTimeout(fontSizeSaveTimer);
+        const rawValue = fontSizeInput.value.trim();
+        if (/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(rawValue) && Number.isFinite(Number(rawValue)) && Number(rawValue) > 0) {
+          const mode = EDITOR_CONFIG.font.sizeMode;
+          const value = Number(rawValue);
+          EDITOR_CONFIG.font.sizeValues[mode] = value;
+          customSettings.fontSizeMode = mode;
+          customSettings.fontSizeValues = { ...(customSettings.fontSizeValues || {}), [mode]: value };
+          applyEditorAppearance();
+        }
+        fontSizeSaveTimer = setTimeout(saveSettings, 400);
+      };
+      fontSizeInput.onchange = () => {
+        clearTimeout(fontSizeSaveTimer);
+        saveFontSizeSettings();
+      };
       fontSizeModeInputs.forEach(input => input.onchange = () => {
         if (!input.checked) return;
+        clearTimeout(fontSizeSaveTimer);
         EDITOR_CONFIG.font.sizeMode = input.value;
         setFontSizeModeUI();
         saveFontSizeSettings();
@@ -660,8 +723,7 @@
     applyEditorAppearance();
     applyHeadingMarkerColor();
 
-    // 自定义 Markdown 语法：四级标题 + ==文字==。
-    const highlightDelimiter = { resolve: "CustomHighlight", mark: "CustomHighlightMark" };
+    // 自定义 Markdown 语法：四级标题。
     const customMarkdownExtension = {
       remove: ["ATXHeading"],
       defineNodes: [
@@ -669,9 +731,7 @@
         { name: "CustomHeading2", block: true, style: tags.heading2 },
         { name: "CustomHeading3", block: true, style: tags.heading3 },
         { name: "CustomHeading4", block: true, style: tags.heading4 },
-        { name: "CustomHeadingMark", style: tags.punctuation },
-        { name: "CustomHighlight", style: tags.strong },
-        { name: "CustomHighlightMark", style: tags.punctuation }
+        { name: "CustomHeadingMark", style: tags.punctuation }
       ],
       parseBlock: [{
         name: "CustomHashHeading",
@@ -693,17 +753,10 @@
           context.nextLine();
           return true;
         }
-      }],
-      parseInline: [{
-        name: "CustomHighlight",
-        parse(context, next, position) {
-          if (next !== 61 || context.char(position + 1) !== 61) return -1;
-          return context.addDelimiter(highlightDelimiter, position, position + 2, true, true);
-        }
       }]
     };
     const markdownLanguage = markdown({ extensions: [customMarkdownExtension] });
-    const initialDocument = `#### 一级标题（四个井号）\n### 二级标题（三个井号）\n## 三级标题（两个井号）\n# 四级标题（一个井号）\n\n井号标记默认使用 Silver 银色。\n\n==重点文字== 会由自定义 Markdown 扩展识别并加粗。\n`;
+    const initialDocument = `# ZD编辑器 / zde\n\n本编辑器针对安卓手机 Chrome 浏览器开发，不适合桌面环境。\n\n## 开始使用\n\n1. 在「设置」中打开一个工作文件夹。\n2. 从文件列表中选择文件，或新建文件。\n3. 编辑内容会自动保存到当前文件；新建文件需要先命名保存。\n\n## 编辑说明\n\n- 支持 .zd、.md、.markdown 和 .txt 等文本文件。\n- 使用四级自定义标题：#、##、###、####。井号标记默认显示为 Silver 银色。\n- 可在设置中调整字体、字号、标题标记颜色和网址折叠。\n- 撤销与重做支持点击，也支持按住后上下滑动连续操作。\n\n## 文件与权限\n\n工作文件夹需要由 Chrome 授权访问。重新打开浏览器后，可尝试恢复上次的工作区；如浏览器要求重新授权，请按提示操作。\n\n这是初始说明文档。你可以直接编辑，也可以打开自己的文件开始使用。\n`;
 
     const $ = selector => document.querySelector(selector);
     const editorRoot = $("#editor");
@@ -732,13 +785,281 @@
     let autoSaveTimer = null;
     let autoSavePromise = null;
     let autoSaveError = false;
+    let currentFileVersion = null;
+    let externalCheckPromise = null;
     let resumeBannerDismissed = false;
+    let statusSyncEnabled = false;
+    let pendingHistoryAction = null;
+    let historyGesture = null;
 
-    function updateStatus(message, isError = false) {
+    function updateStatus(message, isError = false, isNotice = false) {
       statusElement.textContent = message;
       statusElement.classList.toggle("error", isError);
+      statusElement.classList.toggle("notice", !isError && isNotice);
       if (isError) window.editorDebug?.fail(message);
     }
+    function recordEvent(message, tone = "normal") {
+      window.editorDebug?.log(message);
+      if (statusSyncEnabled) updateStatus(message, false, tone === "notice");
+    }
+    function formatHistoryText(value) {
+      const text = String(value).replaceAll("\\", "\\\\").replaceAll("\n", "↵").replaceAll("\r", "").replaceAll("\t", "⇥");
+      return text.length > 120 ? `${text.slice(0, 117)}…` : text;
+    }
+    function recordHistoryTransaction(update) {
+      const action = pendingHistoryAction;
+      if (!action || !update.docChanged) return;
+      const changes = [];
+      update.changes.iterChanges((fromA, toA, fromB, toB) => {
+        const deleted = update.startState.doc.sliceString(fromA, toA);
+        const inserted = update.state.doc.sliceString(fromB, toB);
+        const line = inserted
+          ? update.state.doc.lineAt(fromB).number
+          : update.startState.doc.lineAt(fromA).number;
+        if (deleted && inserted) {
+          changes.push(`插入“${formatHistoryText(inserted)}”并删除“${formatHistoryText(deleted)}”:行${line}`);
+        } else if (inserted) {
+          changes.push(`插入“${formatHistoryText(inserted)}”:行${line}`);
+        } else if (deleted) {
+          changes.push(`删除“${formatHistoryText(deleted)}”:行${line}`);
+        }
+      });
+      if (changes.length) recordEvent(`${action.label}${action.index}:${changes.join("；")}`);
+      pendingHistoryAction = null;
+    }
+    function performHistoryStep(action, index) {
+      if (!editorView) return false;
+      pendingHistoryAction = { label: action === "undo" ? "撤销" : "重做", index };
+      const pending = pendingHistoryAction;
+      const changed = action === "undo" ? undo(editorView) : redo(editorView);
+      if (pendingHistoryAction === pending) pendingHistoryAction = null;
+      return changed;
+    }
+    function installHistoryGesture(button, primaryAction) {
+      button.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || historyGesture) return;
+        const threshold = Math.min(window.innerWidth, window.innerHeight) / 15;
+        historyGesture = {
+          button, pointerId: event.pointerId, startY: event.clientY,
+          threshold, level: 0, used: false, primaryAction
+        };
+        button.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      });
+      button.addEventListener("pointermove", event => {
+        const gesture = historyGesture;
+        if (!gesture || gesture.button !== button || gesture.pointerId !== event.pointerId) return;
+        const delta = gesture.startY - event.clientY;
+        const target = Math.trunc(Math.abs(delta) / gesture.threshold) * Math.sign(delta);
+        if (target === gesture.level) return;
+        gesture.used = true;
+        while (gesture.level !== target) {
+          let action, index, nextLevel;
+          if (gesture.level >= 0 && target > gesture.level) {
+            action = gesture.primaryAction;
+            index = gesture.level + 1;
+            nextLevel = gesture.level + 1;
+          } else if (gesture.level > 0 && target < gesture.level) {
+            action = gesture.primaryAction === "undo" ? "redo" : "undo";
+            index = gesture.level;
+            nextLevel = gesture.level - 1;
+          } else if (gesture.level <= 0 && target < gesture.level) {
+            action = gesture.primaryAction === "undo" ? "redo" : "undo";
+            index = Math.abs(gesture.level) + 1;
+            nextLevel = gesture.level - 1;
+          } else {
+            action = gesture.primaryAction;
+            index = Math.abs(gesture.level);
+            nextLevel = gesture.level + 1;
+          }
+          if (!performHistoryStep(action, index)) break;
+          gesture.level = nextLevel;
+        }
+        event.preventDefault();
+      });
+      const finish = event => {
+        const gesture = historyGesture;
+        if (!gesture || gesture.button !== button || gesture.pointerId !== event.pointerId) return;
+        historyGesture = null;
+        if (!gesture.used) performHistoryStep(gesture.primaryAction, 1);
+        event.preventDefault();
+      };
+      button.addEventListener("pointerup", finish);
+      button.addEventListener("click", event => {
+        if (event.detail === 0) performHistoryStep(primaryAction, 1);
+      });
+      button.addEventListener("pointercancel", event => {
+        if (historyGesture?.button === button && historyGesture.pointerId === event.pointerId) historyGesture = null;
+      });
+      button.addEventListener("lostpointercapture", event => {
+        if (historyGesture?.button === button && historyGesture.pointerId === event.pointerId) historyGesture = null;
+      });
+    }
+    const selectionCommands = {
+      left: selectCharLeft,
+      right: selectCharRight,
+      up: selectLineUp,
+      down: selectLineDown
+    };
+    const selectionDirectionLabels = { left: "左", right: "右", up: "上", down: "下" };
+    let selectionGesture = null;
+
+    function getSelectionUnitDistance() {
+      return Math.min(window.innerWidth, window.innerHeight) * 0.01 * EDITOR_CONFIG.selection.unitDistance;
+    }
+    function stopSelectionRepeat(gesture) {
+      if (gesture.repeatTimer !== null) {
+        clearInterval(gesture.repeatTimer);
+        gesture.repeatTimer = null;
+      }
+    }
+    function runSelectionStep(direction, source) {
+      if (!editorView) return false;
+      const changed = selectionCommands[direction](editorView);
+      const selection = editorView.state.selection.main;
+      const line = editorView.state.doc.lineAt(selection.head);
+      const position = `${line.number}:${selection.head - line.from + 1}`;
+      recordEvent(`选区${selectionDirectionLabels[direction]}移${changed ? "" : "（已到边界）"}｜${source}｜${position}`);
+      return changed;
+    }
+    function startSelectionRepeat(gesture) {
+      if (gesture.repeatTimer !== null) return;
+      gesture.repeatTimer = setInterval(() => {
+        if (selectionGesture !== gesture || !gesture.edgeActive || gesture.backtrack >= gesture.unitDistance) return;
+        runSelectionStep(gesture.edgeDirection, "屏幕边缘定时重复");
+      }, EDITOR_CONFIG.selection.repeatInterval * 1000);
+      gesture.repeatPaused = false;
+      recordEvent(`选区进入边缘重复｜${selectionDirectionLabels[gesture.edgeDirection]}移`);
+    }
+    function finishSelectionGesture(event, reason) {
+      const gesture = selectionGesture;
+      if (!gesture || (event && gesture.pointerId !== event.pointerId)) return;
+      stopSelectionRepeat(gesture);
+      selectionGesture = null;
+      recordEvent(`选区操作结束：${reason}`);
+    }
+    function installSelectionGesture(button) {
+      button.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || !event.isPrimary || selectionGesture) return;
+        const unitDistance = getSelectionUnitDistance();
+        selectionGesture = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          axis: null,
+          lastStepCoordinate: null,
+          unitDistance,
+          didSelect: false,
+          edgeActive: false,
+          edgeDirection: null,
+          edgeOrigin: 0,
+          backtrack: 0,
+          reverseSteps: 0,
+          repeatPaused: false,
+          repeatTimer: null
+        };
+        button.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      });
+      button.addEventListener("pointermove", event => {
+        const gesture = selectionGesture;
+        if (!gesture || gesture.pointerId !== event.pointerId) return;
+        const dx = event.clientX - gesture.startX;
+        const dy = event.clientY - gesture.startY;
+        if (!gesture.axis) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < gesture.unitDistance * 0.25) return;
+          gesture.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+          gesture.lastStepCoordinate = gesture.axis === "x" ? gesture.startX : gesture.startY;
+        }
+        const coordinate = gesture.axis === "x" ? event.clientX : event.clientY;
+        const initialCoordinate = gesture.axis === "x" ? gesture.startX : gesture.startY;
+        const movement = coordinate - initialCoordinate;
+
+        if (gesture.edgeActive) {
+          gesture.backtrack = (gesture.edgeOrigin - coordinate) * (gesture.edgeDirection === "right" || gesture.edgeDirection === "down" ? 1 : -1);
+          const reverseTarget = gesture.backtrack >= gesture.unitDistance * 2
+            ? Math.floor((gesture.backtrack - gesture.unitDistance * 2) / gesture.unitDistance) + 1
+            : 0;
+          while (gesture.reverseSteps < reverseTarget) {
+            const reverseDirection = gesture.edgeDirection === "left" ? "right" : gesture.edgeDirection === "right" ? "left" : gesture.edgeDirection === "up" ? "down" : "up";
+            runSelectionStep(reverseDirection, "反向滑动");
+            gesture.didSelect = true;
+            gesture.reverseSteps++;
+          }
+          while (gesture.reverseSteps > reverseTarget) {
+            runSelectionStep(gesture.edgeDirection, "反向回退");
+            gesture.didSelect = true;
+            gesture.reverseSteps--;
+          }
+          if (gesture.backtrack < gesture.unitDistance) {
+            startSelectionRepeat(gesture);
+          } else {
+            stopSelectionRepeat(gesture);
+            if (gesture.backtrack < gesture.unitDistance * 2 && !gesture.repeatPaused) {
+              gesture.repeatPaused = true;
+              recordEvent("选区边缘重复已暂停｜等待继续反滑以开始反向选区");
+            }
+          }
+          event.preventDefault();
+          return;
+        }
+
+        const deltaFromLastStep = coordinate - gesture.lastStepCoordinate;
+        if (Math.abs(deltaFromLastStep) >= gesture.unitDistance) {
+          const sign = Math.sign(deltaFromLastStep);
+          const steps = Math.floor(Math.abs(deltaFromLastStep) / gesture.unitDistance);
+          const direction = gesture.axis === "x"
+            ? (sign < 0 ? "left" : "right")
+            : (sign < 0 ? "up" : "down");
+          for (let i = 0; i < steps; i++) {
+            runSelectionStep(direction, "单位距离滑动");
+            gesture.didSelect = true;
+          }
+          gesture.lastStepCoordinate += sign * steps * gesture.unitDistance;
+        }
+
+        const travelDirection = Math.sign(movement);
+        if (travelDirection && Math.abs(movement) >= gesture.unitDistance) {
+          const direction = gesture.axis === "x"
+            ? (travelDirection < 0 ? "left" : "right")
+            : (travelDirection < 0 ? "up" : "down");
+          const edgeDistance = direction === "left" ? event.clientX
+            : direction === "right" ? window.innerWidth - event.clientX
+            : direction === "up" ? event.clientY
+            : window.innerHeight - event.clientY;
+          if (edgeDistance < gesture.unitDistance * 1.5) {
+            gesture.edgeActive = true;
+            gesture.edgeDirection = direction;
+            gesture.edgeOrigin = coordinate;
+            gesture.backtrack = 0;
+            gesture.reverseSteps = 0;
+            startSelectionRepeat(gesture);
+          }
+        }
+        event.preventDefault();
+      });
+      button.addEventListener("pointerup", event => {
+        const gesture = selectionGesture;
+        if (!gesture || gesture.pointerId !== event.pointerId) return;
+        stopSelectionRepeat(gesture);
+        selectionGesture = null;
+        if (!gesture.didSelect) {
+          selectDocEnd({ state: editorView.state, dispatch: transaction => editorView.dispatch(transaction) });
+          recordEvent("选区：从当前光标位置选择到全文结尾");
+        }
+        recordEvent("选区操作结束：pointerup");
+        event.preventDefault();
+      });
+      button.addEventListener("pointercancel", event => finishSelectionGesture(event, "pointercancel"));
+      button.addEventListener("lostpointercapture", event => finishSelectionGesture(event, "lostpointercapture"));
+      button.addEventListener("click", event => {
+        if (event.detail === 0 && !selectionGesture) {
+          selectDocEnd({ state: editorView.state, dispatch: transaction => editorView.dispatch(transaction) });
+          recordEvent("选区：从当前光标位置选择到全文结尾（键盘触发）");
+        }
+      });
+    }
+
     function updateFilename() {
       filenameElement.textContent = (currentPath || currentFilename || "未命名.zd") + (dirty ? "  • 未保存" : "");
       updateResumeBanner();
@@ -777,10 +1098,11 @@
       const text = getDocumentText();
       autoSavePromise = (async () => {
         try {
-          await writeHandle(handle, text);
+          const savedFile = await writeHandle(handle, text);
+          if (currentFileHandle === handle) currentFileVersion = getFileVersion(savedFile);
           if (currentFileHandle === handle && getDocumentText() === text) {
             setDirty(false);
-            updateStatus("已自动保存");
+            recordEvent("已自动保存");
           } else if (currentFileHandle === handle) {
             clearTimeout(autoSaveTimer);
             autoSaveTimer = setTimeout(() => flushAutoSave(), 500);
@@ -796,16 +1118,57 @@
       return !dirty && !autoSaveError;
     }
     function getDocumentText() { return editorView.state.doc.toString(); }
+    function getFileVersion(file) {
+      return { lastModified: file.lastModified, size: file.size };
+    }
+    function sameFileVersion(a, b) {
+      return !!a && !!b && a.lastModified === b.lastModified && a.size === b.size;
+    }
     function setDocument(text, path, handle = null) {
       replacingDocument = true;
       editorView.dispatch({ changes: { from: 0, to: editorView.state.doc.length, insert: text } });
       replacingDocument = false;
       currentFileHandle = handle;
+      currentFileVersion = null;
       currentPath = path || "";
       currentFilename = path?.split("/").at(-1) || "未命名.zd";
       setDirty(false);
       updateFileSelection();
       persistWorkspace().catch(error => updateStatus(`无法保存恢复信息：${error.message}`, true));
+    }
+
+    async function checkExternalFileUpdate() {
+      if (document.visibilityState !== "visible" || !currentFileHandle || fallbackMode) return;
+      if (externalCheckPromise) return externalCheckPromise;
+      const handle = currentFileHandle;
+      externalCheckPromise = (async () => {
+        const file = await handle.getFile();
+        if (currentFileHandle !== handle) return;
+        const nextVersion = getFileVersion(file);
+        if (!currentFileVersion) {
+          currentFileVersion = nextVersion;
+          return;
+        }
+        if (sameFileVersion(currentFileVersion, nextVersion)) return;
+
+        const text = await file.text();
+        if (currentFileHandle !== handle) return;
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = null;
+        replacingDocument = true;
+        editorView.dispatch({ changes: { from: 0, to: editorView.state.doc.length, insert: text } });
+        replacingDocument = false;
+        currentFileVersion = nextVersion;
+        dirty = false;
+        autoSaveError = false;
+        updateFilename();
+        recordEvent("已检测到外部修改并重新加载", "notice");
+      })().catch(error => {
+        updateStatus(`检查文件更新失败：${error.message}`, true);
+      }).finally(() => {
+        externalCheckPromise = null;
+      });
+      return externalCheckPromise;
     }
 
     // IndexedDB 用来跨浏览器重启保存 FileSystemDirectoryHandle。
@@ -1047,7 +1410,8 @@
       try {
         const blob = file.handle ? await file.handle.getFile() : file.file;
         setDocument(await blob.text(), file.path, file.handle || null);
-        updateStatus("已打开文件");
+        if (file.handle) currentFileVersion = getFileVersion(blob);
+        recordEvent("已打开文件");
       } catch (error) {
         updateStatus(`打开失败：${error.message}`, true);
       }
@@ -1100,7 +1464,7 @@
         $("#resumeDescription").textContent = `${directoryHandle.name} / ${saved.currentPath || "未选择文件"}`;
         if (!await verifyPermission(directoryHandle, true, false)) {
           restoreButton.hidden = false;
-          updateStatus("上次文件夹已找到，需要重新授权访问");
+          updateStatus("上次文件夹已找到，需要重新授权访问", false, true);
           return;
         }
         restoreButton.hidden = true;
@@ -1116,7 +1480,7 @@
         }
         resumeBannerDismissed = true;
         updateResumeBanner();
-        updateStatus("已恢复上次文件夹和文件");
+        recordEvent("已恢复上次文件夹和文件", "notice");
       } catch (error) {
         restoreButton.hidden = false;
         updateStatus(`恢复失败：${error.message}`, true);
@@ -1129,6 +1493,7 @@
       try {
         await writable.write(text);
         await writable.close();
+        return await handle.getFile();
       } catch (error) {
         if (typeof writable.abort === "function") await writable.abort();
         throw error;
@@ -1151,11 +1516,12 @@
           currentPath = finalName;
           currentFilename = finalName;
         }
-        await writeHandle(currentFileHandle, getDocumentText());
+        const savedFile = await writeHandle(currentFileHandle, getDocumentText());
+        currentFileVersion = getFileVersion(savedFile);
         setDirty(false);
         await refreshFileList();
         await persistWorkspace();
-        updateStatus("已保存到文件夹");
+        recordEvent("已保存到文件夹");
       } catch (error) {
         updateStatus(`保存失败：${error.message}`, true);
       }
@@ -1171,14 +1537,15 @@
       const finalName = /\.[a-z0-9]+$/i.test(name) ? name : `${name}.zd`;
       try {
         const handle = await directoryHandle.getFileHandle(finalName, { create: true });
-        await writeHandle(handle, getDocumentText());
+        const savedFile = await writeHandle(handle, getDocumentText());
         currentFileHandle = handle;
+        currentFileVersion = getFileVersion(savedFile);
         currentPath = finalName;
         currentFilename = finalName;
         setDirty(false);
         await refreshFileList();
         await persistWorkspace();
-        updateStatus("已另存为");
+        recordEvent("已另存为");
       } catch (error) {
         updateStatus(`另存为失败：${error.message}`, true);
       }
@@ -1192,7 +1559,7 @@
       document.body.append(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setDirty(false);
-      updateStatus("已下载文件（当前浏览器不支持直接写回）");
+      recordEvent("已下载文件（当前浏览器不支持直接写回）");
     }
 
     async function newFile() {
@@ -1248,6 +1615,7 @@
         EditorView.lineWrapping,
         EditorView.updateListener.of(update => {
           if (update.docChanged && !replacingDocument) setDirty(true);
+          recordHistoryTransaction(update);
         }),
         EditorView.theme({
           "&": { height: "100%", backgroundColor: "var(--page)", color: "var(--text)" },
@@ -1258,7 +1626,9 @@
       ]
     });
 
-    window.editorDebug?.log("CodeMirror 编辑器实例创建成功");
+    statusSyncEnabled = true;
+    installSelectionGesture($("#selectionButton"));
+    recordEvent("编辑器加载成功");
     renderSymbolSettings();
     applyLineNumberVisibility();
     function toggleSettings() { $("#settingsPanel").hidden = !$("#settingsPanel").hidden; }
@@ -1276,6 +1646,10 @@
     }
     $("#restoreButton").addEventListener("click", restoreFromButton);
     $("#resumeNowButton").addEventListener("click", restoreFromButton);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") checkExternalFileUpdate();
+    });
+    window.addEventListener("focus", checkExternalFileUpdate);
     $("#refreshButton").addEventListener("click", async () => {
       try { await refreshFileList(); updateStatus("文件列表已刷新"); }
       catch (error) { updateStatus(`刷新失败：${error.message}`, true); }
@@ -1342,8 +1716,8 @@
     $("#hrButton").addEventListener("click", () => { const pos = editorView.state.selection.main.head; editorView.dispatch({ changes: { from: pos, insert: "\n---\n" }, selection: { anchor: pos + 5 } }); editorView.focus(); });
     $("#unorderedListButton").addEventListener("click", () => applyLinePrefix("- "));
     $("#orderedListButton").addEventListener("click", () => applyLinePrefix("1. "));
-    $("#undoButton").addEventListener("click", () => undo(editorView));
-    $("#redoButton").addEventListener("click", () => redo(editorView));
+    installHistoryGesture($("#undoButton"), "undo");
+    installHistoryGesture($("#redoButton"), "redo");
     const browserBarButton = $("#showBrowserBarButton");
     function updateBrowserBarButton() {
       browserBarButton.textContent = document.fullscreenElement ? "显示网址栏" : "隐藏网址栏";
@@ -1388,7 +1762,7 @@
           if (await verifyPermission(directoryHandle, true, false)) {
             await restoreLastWorkspace();
           } else {
-            updateStatus("找到上次文件夹；点击「恢复上次文件夹」重新授权");
+            updateStatus("找到上次文件夹；点击「恢复上次文件夹」重新授权", false, true);
           }
         }
       } catch (error) {

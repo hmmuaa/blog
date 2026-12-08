@@ -1,0 +1,35 @@
+{
+  "custom": {
+    "fontFileName": "LXGWWenKaiGB-Medium.ttf",
+    "lineNumbers": false,
+    "fontSizeMode": "chars",
+    "fontSizeValues": {
+      "em": 12,
+      "chars": 22.2
+    },
+    "symbols": {
+      "asterisk": true
+    }
+  },
+  "defaults": {
+    "symbolsEnabled": true,
+    "symbols": {
+      "angle-brackets": true,
+      "round-brackets": true,
+      "asterisk": true
+    },
+    "urlsEnabled": true,
+    "markdownUrlsEnabled": true,
+    "angleUrlsEnabled": true,
+    "headingMarkerColor": "Silver",
+    "fontFileName": "",
+    "fontSizeMode": "chars",
+    "fontSizeValues": {
+      "em": 1,
+      "chars": 22.2
+    },
+    "lineNumbers": false,
+    "selectionUnitDistance": 10,
+    "selectionRepeatInterval": 0.5
+  }
+}
