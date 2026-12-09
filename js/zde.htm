@@ -80,17 +80,15 @@
     .cm-activeLineGutter, .cm-activeLine { background: color-mix(in srgb, var(--accent) 8%, transparent); }
     footer { display: none; }
     #bottomDock { position: relative; z-index: 10; flex: 0 0 auto; padding: 5px 7px calc(5px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
-    #toolRow { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; }
-    #toolRow::-webkit-scrollbar { display: none; }
-    #toolRow button { flex: 0 0 auto; min-width: 43px; min-height: 42px; padding: 0 10px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+    #toolRow { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; overflow: hidden; touch-action: pan-y; }
+    #toolRow button { width: 100%; min-width: 0; min-height: 42px; padding: 0 2px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
     .toolIcon { font-size: 18px; line-height: 1.1; }
-    .toolLabel { font-size: 10px; line-height: 1.2; }
-    #indentButton { min-width: 60px; touch-action: pan-y; }
-    #indentGlyph { font-size: 17px; letter-spacing: -5px; padding-right: 5px; }
+    .toolLabel { font-size: 10px; line-height: 1.2; white-space: nowrap; }
+    #indentButton { min-width: 0; touch-action: pan-y; }
+    #indentGlyph { font-size: 21px; line-height: 1; }
     #moreTools { display: none; flex-wrap: wrap; gap: 6px; padding: 7px 2px 2px; border-top: 1px solid var(--line); margin-top: 6px; }
     #moreTools.open { display: flex; }
     #moreTools button { min-width: 58px; }
-    #moreToolsHandle { display: block; width: 100%; min-height: 18px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 11px; }
     #settingsFileActions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
     #settingsFileList { max-height: 30vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
     #settingsFileList .fileItem { width: 100%; }
@@ -182,21 +180,20 @@
 
   <nav id="bottomDock" aria-label="编辑工具">
     <div id="toolRow">
-      <button id="dockSettingsButton" type="button"><span class="toolIcon">⚙</span><span class="toolLabel">设置</span></button>
+      <button id="dockSettingsButton" type="button"><span class="toolIcon">⋮</span><span class="toolLabel">设置</span></button>
       <button id="debugButton" type="button"><span class="toolIcon">ⓘ</span><span class="toolLabel">调试</span></button>
       <button id="redoButton" type="button" aria-label="重做；上滑连续重做"><span class="toolIcon">↪</span><span class="toolLabel">重做</span></button>
       <button id="undoButton" type="button" aria-label="撤销；上滑连续撤销"><span class="toolIcon">↶</span><span class="toolLabel">撤销</span></button>
-      <button id="indentButton" type="button" aria-label="向右滑缩进，向左滑反缩进"><span id="indentGlyph">⇤ ⇥</span><span class="toolLabel">缩进</span></button>
+      <button id="indentButton" type="button" aria-label="向右滑缩进，向左滑反缩进"><span id="indentGlyph">↹</span><span class="toolLabel">缩进</span></button>
       <button id="boldButton" type="button"><span class="toolIcon"><b>B</b></span><span class="toolLabel">加粗</span></button>
       <button id="selectionButton" type="button" aria-label="滑动选区；点击选择到文档末尾"><span class="toolIcon">↔</span><span class="toolLabel">选区</span></button>
       <button id="italicButton" type="button"><span class="toolIcon"><i>I</i></span><span class="toolLabel">斜体</span></button>
+      <button id="moreToggleButton" type="button" aria-label="展开更多工具"><span class="toolIcon">⌃</span><span class="toolLabel">更多</span></button>
+    </div>
+    <div id="moreTools">
       <button id="headingButton" type="button"><span class="toolIcon">H</span><span class="toolLabel">标题</span></button>
       <button id="quoteButton" type="button"><span class="toolIcon">❞</span><span class="toolLabel">引用</span></button>
       <button id="listButton" type="button"><span class="toolIcon">☷</span><span class="toolLabel">列表</span></button>
-      <button id="moreToggleButton" type="button"><span class="toolIcon">⌃</span><span class="toolLabel">更多</span></button>
-    </div>
-    <div id="moreToolsHandle"><button id="moreToolsHandleButton" type="button">⌃ 上滑展开更多工具</button></div>
-    <div id="moreTools">
       <button id="codeButton" type="button">`代码`</button>
       <button id="linkButton" type="button">链接</button>
       <button id="hrButton" type="button">分隔线</button>
@@ -316,7 +313,7 @@
       }
       throw error;
     }
-    const [{ basicSetup }, { undo, redo, selectCharLeft, selectCharRight, selectLineUp, selectLineDown, selectDocEnd }, { EditorView, Decoration, ViewPlugin, WidgetType },
+    const [{ basicSetup }, { undo, redo, undoDepth, redoDepth, selectCharLeft, selectCharRight, selectLineUp, selectLineDown, selectDocEnd }, { EditorView, Decoration, ViewPlugin, WidgetType },
       { markdown }, { indentUnit }, { EditorState, StateEffect }, { tags }] = modules;
 
     // ==================== 可配置的编辑器行为 ====================
@@ -827,6 +824,11 @@
       if (changes.length) recordEvent(`${action.label}${action.index}:${changes.join("；")}`);
       pendingHistoryAction = null;
     }
+    function updateHistoryButtons() {
+      if (!editorView) return;
+      $("#undoButton").disabled = undoDepth(editorView.state) === 0;
+      $("#redoButton").disabled = redoDepth(editorView.state) === 0;
+    }
     function performHistoryStep(action, index) {
       if (!editorView) return false;
       pendingHistoryAction = { label: action === "undo" ? "撤销" : "重做", index };
@@ -1124,9 +1126,16 @@
     function sameFileVersion(a, b) {
       return !!a && !!b && a.lastModified === b.lastModified && a.size === b.size;
     }
+    function replaceEditorDocument(text) {
+      // 文件切换/外部重载必须创建全新的 EditorState，避免继承上一份文档的撤销历史。
+      pendingHistoryAction = null;
+      historyGesture = null;
+      editorView.setState(EditorState.create({ doc: text, extensions: editorExtensions }));
+      updateHistoryButtons();
+    }
     function setDocument(text, path, handle = null) {
       replacingDocument = true;
-      editorView.dispatch({ changes: { from: 0, to: editorView.state.doc.length, insert: text } });
+      replaceEditorDocument(text);
       replacingDocument = false;
       currentFileHandle = handle;
       currentFileVersion = null;
@@ -1156,7 +1165,7 @@
         clearTimeout(autoSaveTimer);
         autoSaveTimer = null;
         replacingDocument = true;
-        editorView.dispatch({ changes: { from: 0, to: editorView.state.doc.length, insert: text } });
+        replaceEditorDocument(text);
         replacingDocument = false;
         currentFileVersion = nextVersion;
         dirty = false;
@@ -1603,10 +1612,7 @@
     });
 
     window.editorDebug?.log("开始创建 CodeMirror 编辑器实例");
-    editorView = new EditorView({
-      parent: editorRoot,
-      doc: initialDocument,
-      extensions: [
+    const editorExtensions = [
         basicSetup,
         markdownLanguage,
         visualFormatting,
@@ -1616,6 +1622,7 @@
         EditorView.updateListener.of(update => {
           if (update.docChanged && !replacingDocument) setDirty(true);
           recordHistoryTransaction(update);
+          updateHistoryButtons();
         }),
         EditorView.theme({
           "&": { height: "100%", backgroundColor: "var(--page)", color: "var(--text)" },
@@ -1623,8 +1630,12 @@
           ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--accent)" },
           ".cm-selectionBackground, ::selection": { backgroundColor: "rgba(70, 130, 220, .22)" }
         })
-      ]
+    ];
+    editorView = new EditorView({
+      parent: editorRoot,
+      state: EditorState.create({ doc: initialDocument, extensions: editorExtensions })
     });
+    updateHistoryButtons();
 
     statusSyncEnabled = true;
     installSelectionGesture($("#selectionButton"));
@@ -1738,9 +1749,12 @@
       updateBrowserBarButton();
     });
     const moreTools = $("#moreTools");
-    function setMoreTools(open) { moreTools.classList.toggle("open", open); $("#moreToggleButton .toolIcon").textContent = open ? "⌄" : "⌃"; $("#moreToolsHandleButton").textContent = open ? "⌄ 下滑收起更多工具" : "⌃ 上滑展开更多工具"; }
+    function setMoreTools(open) {
+      moreTools.classList.toggle("open", open);
+      $("#moreToggleButton .toolIcon").textContent = open ? "⌄" : "⌃";
+      $("#moreToggleButton").setAttribute("aria-label", open ? "收起更多工具" : "展开更多工具");
+    }
     $("#moreToggleButton").addEventListener("click", () => setMoreTools(!moreTools.classList.contains("open")));
-    $("#moreToolsHandleButton").addEventListener("click", () => setMoreTools(!moreTools.classList.contains("open")));
     let dockTouchY = null;
     $("#bottomDock").addEventListener("touchstart", event => { dockTouchY = event.changedTouches[0].clientY; }, { passive: true });
     $("#bottomDock").addEventListener("touchend", event => {
