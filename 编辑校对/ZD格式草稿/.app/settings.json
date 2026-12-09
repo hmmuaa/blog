@@ -1,6 +1,10 @@
 {
   "custom": {
-    "fontFileName": "LXGWWenKaiGB-Medium.ttf"
+    "fontFileName": "LXGWWenKaiGB-Medium.ttf",
+    "fontSizeMode": "em",
+    "fontSizeValues": {
+      "em": 1.2
+    }
   },
   "defaults": {
     "symbolsEnabled": true,
@@ -16,13 +20,16 @@
     "fontFileName": "",
     "fontSizeMode": "chars",
     "fontSizeValues": {
-      "em": 1,
+      "em": 1.1,
       "chars": 22.2
     },
+    "dateFormat": "_yyyy年MM月dd日_",
     "lineNumbers": false,
     "lineHeight": 1.3,
     "selectionUnitDistance": 10,
     "selectionRepeatInterval": 0.5,
+    "cursorUnitDistance": 10,
+    "cursorRepeatInterval": 0.5,
     "indentMode": "spaces",
     "indentWidth": 4,
     "headingSyntaxEnabled": true
