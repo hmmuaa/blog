@@ -675,7 +675,7 @@
       const font = EDITOR_CONFIG.font;
       style.textContent = `
         .cm-scroller, .cm-content { font-family: ${font.family}; }
-        .cm-editor { font-size: ${font.sizeMode === "chars" ? `calc(100cqmin / ${font.sizeValues.chars})` : `${font.sizeValues.em}em`}; }
+        .cm-editor { font-size: ${font.sizeMode === "chars" ? `calc(100cqw / ${font.sizeValues.chars})` : `${font.sizeValues.em}em`}; }
         .cm-content, .cm-gutters { line-height: ${EDITOR_CONFIG.display.lineHeight}em; }
         .cm-scroller { tab-size: ${EDITOR_CONFIG.tab.width}; }`;
       document.head.querySelector("#editor-user-font-style")?.remove();

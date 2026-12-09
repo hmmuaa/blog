@@ -1,17 +1,5 @@
 {
-  "custom": {
-    "fontFileName": "LXGWWenKaiGB-Medium.ttf",
-    "lineNumbers": false,
-    "fontSizeMode": "chars",
-    "fontSizeValues": {
-      "em": 12,
-      "chars": 22.2
-    },
-    "symbols": {
-      "asterisk": true
-    },
-    "lineHeight": 1.5
-  },
+  "custom": {},
   "defaults": {
     "symbolsEnabled": true,
     "symbols": {
