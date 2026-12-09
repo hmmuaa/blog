@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <title>ZD编辑器 / zde</title>
+  <title>ZD Editor / zde</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -27,8 +27,8 @@
       }
     }
     * { box-sizing: border-box; }
-    html, body { height: 100%; margin: 0; }
-    body { position: relative; display: flex; flex-direction: column; overflow: hidden; background: var(--page); color: var(--text); }
+    html, body { height: 100%; margin: 0; overflow: hidden; }
+    body { position: fixed; inset-inline: 0; top: var(--visual-viewport-top, 0px); width: 100%; height: var(--visual-viewport-height, 100vh); min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--page); color: var(--text); }
     #resumeBanner { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--line); background: var(--surface); font-size: 12px; }
     #resumeBanner[hidden] { display: none; }
     #resumeDescription { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
@@ -46,7 +46,11 @@
     #settingsPanel { position: absolute; z-index: 20; inset: 8px 8px 76px; overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 32px #0003; font-size: 13px; }
     #settingsPanel[hidden] { display: none; }
     .settingsHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-    .settingRow { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+    .settingRow { display: flex; align-items: center; gap: 8px; min-height: 30px; flex-wrap: wrap; }
+    .settingSectionTitle { margin: 13px 0 5px; padding-bottom: 4px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+    .settingRow input[type="number"], .settingRow input[type="text"], .settingRow select { min-height: 30px; max-width: 150px; padding: 3px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); font: inherit; }
+    .settingRow input[type="checkbox"], .settingRules input { accent-color: var(--accent); }
+    .settingsIntro { margin: 4px 0 8px; color: var(--muted); font-size: 11px; line-height: 1.45; }
     .settingRules { display: flex; flex-wrap: wrap; gap: 6px 16px; padding-left: 22px; }
     .settingRules label { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; }
     .settingsNote { margin: 7px 0 0; color: var(--muted); font-size: 11px; }
@@ -59,11 +63,8 @@
     #undoButton:active, #redoButton:active, #selectionButton:active { background: var(--button-hover); }
     #selectionUnitDistance, #selectionRepeatInterval { width: 78px; min-height: 32px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); font: inherit; }
     #workspace { display: flex; flex: 1; min-height: 0; overflow: hidden; }
-    #sidebar { display: none; }
-    #sidebarHeader { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
     #folderName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
     #fileCount { margin-left: auto; white-space: nowrap; }
-    #fileList { flex: 1; min-height: 0; overflow: auto; padding: 5px; }
     .fileItem { display: block; width: 100%; min-height: 35px; padding: 7px 9px; margin: 1px 0; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
     .fileItem:hover { background: var(--button-hover); }
     .fileItem.active { background: var(--selected); color: var(--accent); font-weight: 600; }
@@ -78,7 +79,6 @@
     .cm-gutters { background: var(--surface); border-right: 1px solid var(--line); }
     #editor.hide-gutters .cm-gutters { display: none; }
     .cm-activeLineGutter, .cm-activeLine { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-    footer { display: none; }
     #bottomDock { position: relative; z-index: 10; flex: 0 0 auto; padding: 5px 7px calc(5px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
     #toolRow { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; overflow: hidden; touch-action: pan-y; }
     #toolRow button { width: 100%; min-width: 0; min-height: 42px; padding: 0 2px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
@@ -101,109 +101,125 @@
   </style>
 </head>
 <body>
-  <section id="settingsPanel" hidden aria-label="编辑器设置">
-    <div class="settingsHeading"><strong>编辑器设置与文件</strong><button id="closeSettingsButton" type="button">关闭</button></div>
-    <p class="settingsNote">已打开的文件会在停止输入约 0.5 秒后自动写回原文件。新建文件需先手动保存并命名；不支持直接写回的浏览器模式只能下载保存。</p>
+  <section id="settingsPanel" hidden aria-label="Editor settings">
+    <div class="settingsHeading"><strong>Editor Settings</strong><button id="closeSettingsButton" type="button">Close</button></div>
+    <p class="settingsIntro">Edits auto-save shortly after typing stops. Save new files once to name them.</p>
+    <div class="settingSectionTitle">Workspace & Files</div>
     <div id="settingsFileActions">
-      <button id="folderButton" class="primary" type="button">打开文件夹</button>
-      <button id="restoreButton" type="button" hidden>恢复上次文件夹</button>
-      <button id="refreshButton" type="button" disabled>刷新文件</button>
-      <button id="newButton" type="button" disabled>新建</button>
-      <button id="saveButton" type="button" disabled>保存</button>
-      <button id="saveAsButton" type="button" disabled>另存为</button>
+      <button id="folderButton" class="primary" type="button">Open folder</button>
+      <button id="restoreButton" type="button" hidden>Restore last folder</button>
+      <button id="refreshButton" type="button" disabled>Refresh</button>
+      <button id="newButton" type="button" disabled>New</button>
+      <button id="saveButton" type="button" disabled>Save</button>
+      <button id="saveAsButton" type="button" disabled>Save as</button>
     </div>
-    <div class="settingRow"><strong id="folderName">未打开文件夹</strong><span id="fileCount"></span></div>
-    <div id="settingsFileList"><div class="empty">打开文件夹后，在这里选择文件。</div></div>
-    <label class="settingRow"><input id="symbolsEnabled" type="checkbox" checked> 启用全部符号转换</label>
+    <div class="settingRow"><strong id="folderName">No folder open</strong><span id="fileCount"></span></div>
+    <div id="settingsFileList"><div class="empty">Open a folder to browse its files.</div></div>
+    <div class="settingSectionTitle">Editing</div>
+    <label class="settingRow"><span>Indentation</span><select id="indentModeSelect"><option value="spaces">Soft tabs (spaces)</option><option value="true-tab">Hard tabs (Tab character)</option></select></label>
+    <label class="settingRow"><span>Indent width</span><input id="indentWidthInput" type="number" min="1" max="8" step="1" value="4"><span>spaces / columns</span></label>
+    <p class="settingsNote">Soft tabs insert spaces; hard tabs insert a Tab. Width also sets the display width of Tab characters.</p>
+    <div class="settingSectionTitle">Symbol Substitutions</div>
+    <label class="settingRow"><input id="symbolsEnabled" type="checkbox" checked><span>Enable substitutions</span></label>
     <div id="symbolRuleSettings" class="settingRules"></div>
-    <div class="settingSectionTitle">滑动选区</div>
-    <label class="settingRow">滑动选区单位距离（屏幕短边的1%）
-      <input id="selectionUnitDistance" type="number" min="0.1" step="any" value="10">
-    </label>
-    <label class="settingRow">停在屏幕边缘，继续选区时间间隔（秒）
-      <input id="selectionRepeatInterval" type="number" min="0.01" step="0.01" value="0.5">
-    </label>
-    <p class="settingsNote">每移动一个单位距离执行一次选区操作；进入屏幕边缘区域后按设定间隔重复。屏幕边缘区域宽度为1.5个单位距离。</p>
-    <div class="settingSectionTitle">编辑器显示</div>
-    <label class="settingRow"><input id="lineNumbersEnabled" type="checkbox"> 显示行号栏</label>
-    <div class="settingSectionTitle">自定义字体</div>
-    <div class="settingRow" role="group" aria-label="字号计算方式">
-      <label><input type="radio" name="fontSizeMode" value="chars" checked> 每行字数</label>
-      <label><input type="radio" name="fontSizeMode" value="em"> 字号</label>
-      <input id="fontSizeValue" type="text" inputmode="decimal" value="22.2" autocomplete="off" spellcheck="false" aria-label="字号或每行字数">
-    </div>
-    <p class="settingsNote">每行字数模式按编辑区短边长计算：font-size: calc(100cqmin / x)；字号模式按 em 设置。默认每行 22.2 字。</p>
-    <label class="settingRow" for="fontFileSelect">本地字体
-      <select id="fontFileSelect" disabled>
-        <option value="">系统默认字体</option>
-      </select>
-    </label>
-    <button id="refreshFontsButton" type="button" disabled>刷新字体列表</button>
-    <p class="settingsNote">字体文件放在工作文件夹的 .app/fonts 子文件夹中。支持 TTF、OTF、WOFF、WOFF2；选择后立即应用。暂不加载网络字体。</p>
-    <div class="settingSectionTitle">自定义标题高亮</div>
-    <label class="settingRow">标题井号颜色 <input id="headingMarkerColor" type="text" value="Silver" placeholder="Silver 或 #C0C0C0" autocomplete="off" spellcheck="false"></label>
-    <p class="settingsNote">支持 CSS 颜色名称、#RGB 和 #RRGGBB。输入值按原文保存。</p>
-    <div class="settingSectionTitle">网址折叠</div>
-    <label class="settingRow"><input id="urlsEnabled" type="checkbox" checked> 启用网址折叠</label>
-    <div class="settingRules">
-      <label><input id="markdownUrlsEnabled" type="checkbox" checked> Markdown 链接 [文字](网址)</label>
-      <label><input id="angleUrlsEnabled" type="checkbox" checked> 尖括号链接 &lt;网址&gt;</label>
-    </div>
-    <p class="settingsNote">这些设置只改变视觉显示，不会修改文件中的原始文本。打开工作文件夹后，设置会保存到该文件夹的 .app/settings.json。</p>
+    <div class="settingSectionTitle">Heading Syntax</div>
+    <label class="settingRow"><input id="headingSyntaxEnabled" type="checkbox" checked><span>Use custom hash headings</span></label>
+    <p class="settingsNote">Treat 1–4 leading # marks as headings, with no space required. Turn off to restore standard Markdown parsing.</p>
+    <label class="settingRow"><span>Heading marker color</span><input id="headingMarkerColor" type="text" value="Silver" placeholder="Silver or #C0C0C0" autocomplete="off" spellcheck="false"></label>
+    <div class="settingSectionTitle">Swipe Selection</div>
+    <label class="settingRow"><span>Step distance (1% of shorter screen side)</span><input id="selectionUnitDistance" type="number" min="0.1" step="any" value="10"></label>
+    <label class="settingRow"><span>Edge repeat interval (seconds)</span><input id="selectionRepeatInterval" type="number" min="0.01" step="0.01" value="0.5"></label>
+    <p class="settingsNote">Move one step per unit distance; selection repeats while held near a screen edge.</p>
+    <div class="settingSectionTitle">Display</div>
+    <label class="settingRow"><input id="lineNumbersEnabled" type="checkbox"><span>Show line numbers</span></label>
+    <label class="settingRow"><span>Line height</span><input id="lineHeightInput" type="number" min="0.5" max="3" step="0.05" value="1.3"><span>em</span></label>
+    <div class="settingSectionTitle">Font & Size</div>
+    <div class="settingRow" role="group" aria-label="Font size mode"><label><input type="radio" name="fontSizeMode" value="chars" checked> Characters per line</label><label><input type="radio" name="fontSizeMode" value="em"> Font size</label><input id="fontSizeValue" type="text" inputmode="decimal" value="22.2" autocomplete="off" spellcheck="false" aria-label="Font size or characters per line"></div>
+    <p class="settingsNote">Character mode fits the shorter editor dimension; font-size mode uses em. Default: 22.2 characters per line.</p>
+    <label class="settingRow" for="fontFileSelect"><span>Local font</span><select id="fontFileSelect" disabled><option value="">System default</option></select></label>
+    <button id="refreshFontsButton" type="button" disabled>Refresh fonts</button>
+    <p class="settingsNote">Put font files in the workspace .app/fonts folder. TTF, OTF, WOFF and WOFF2 are supported. Web fonts are not loaded.</p>
+    <div class="settingSectionTitle">URL Folding</div>
+    <label class="settingRow"><input id="urlsEnabled" type="checkbox" checked><span>Enable URL folding</span></label>
+    <div class="settingRules"><label><input id="markdownUrlsEnabled" type="checkbox" checked> Markdown links [text](URL)</label><label><input id="angleUrlsEnabled" type="checkbox" checked> Angle-bracket links &lt;URL&gt;</label></div>
+    <p class="settingsNote">These options affect display only; source text is unchanged. Workspace settings are stored in .app/settings.json.</p>
   </section>
 
   <div id="statusbar">
-    <span id="filename">尚未打开文件夹</span>
-    <span id="status">正在加载编辑器…</span>
+    <span id="filename">No folder open</span>
+    <span id="status">Loading editor…</span>
   </div>
 
-  <section id="debugPanel" aria-label="调试信息">
-    <div class="debugHeading"><strong>启动与运行诊断</strong><button id="closeDebugButton" type="button" disabled>等待启动</button></div>
-    <div id="debugState">正在加载编辑器模块…</div>
-    <pre id="debugLog">[启动] 页面已载入，开始初始化。</pre>
+  <section id="debugPanel" aria-label="Debug information">
+    <div class="debugHeading"><strong>Startup diagnostics</strong><button id="closeDebugButton" type="button" disabled>Waiting for startup</button></div>
+    <div id="debugState">Loading editor modules…</div>
+    <pre id="debugLog">[Startup] Page loaded; initializing.</pre>
     <div class="debugActions">
-      <button id="copyAllDebugButton" type="button">复制全部</button>
-      <button id="copyRecentDebugButton" type="button">复制最近</button>
-      <input id="debugLineCount" type="number" min="1" max="500" value="10" inputmode="numeric" aria-label="复制行数">
-      <span class="settingsNote">行</span>
+      <button id="copyAllDebugButton" type="button">Copy all</button>
+      <button id="copyRecentDebugButton" type="button">Copy recent</button>
+      <input id="debugLineCount" type="number" min="1" max="500" value="10" inputmode="numeric" aria-label="Number of lines to copy">
+      <span class="settingsNote">lines</span>
     </div>
-    <div class="settingsNote">如果启动失败，请复制日志发给我。</div>
+    <div class="settingsNote">If startup fails, copy the log for troubleshooting.</div>
   </section>
 
   <div id="workspace"><main><div id="editor"></div></main></div>
 
   <section id="resumeBanner" hidden>
-    <span>上次工作区</span>
+    <span>Previous workspace</span>
     <span id="resumeDescription"></span>
-    <button id="resumeNowButton" class="primary" type="button">恢复</button>
+    <button id="resumeNowButton" class="primary" type="button">Restore</button>
   </section>
 
-  <nav id="bottomDock" aria-label="编辑工具">
+  <nav id="bottomDock" aria-label="Editing tools">
     <div id="toolRow">
-      <button id="dockSettingsButton" type="button"><span class="toolIcon">⋮</span><span class="toolLabel">设置</span></button>
-      <button id="debugButton" type="button"><span class="toolIcon">ⓘ</span><span class="toolLabel">调试</span></button>
-      <button id="redoButton" type="button" aria-label="重做；上滑连续重做"><span class="toolIcon">↪</span><span class="toolLabel">重做</span></button>
-      <button id="undoButton" type="button" aria-label="撤销；上滑连续撤销"><span class="toolIcon">↶</span><span class="toolLabel">撤销</span></button>
-      <button id="indentButton" type="button" aria-label="向右滑缩进，向左滑反缩进"><span id="indentGlyph">↹</span><span class="toolLabel">缩进</span></button>
-      <button id="boldButton" type="button"><span class="toolIcon"><b>B</b></span><span class="toolLabel">加粗</span></button>
-      <button id="selectionButton" type="button" aria-label="滑动选区；点击选择到文档末尾"><span class="toolIcon">↔</span><span class="toolLabel">选区</span></button>
-      <button id="italicButton" type="button"><span class="toolIcon"><i>I</i></span><span class="toolLabel">斜体</span></button>
-      <button id="moreToggleButton" type="button" aria-label="展开更多工具"><span class="toolIcon">⌃</span><span class="toolLabel">更多</span></button>
+      <button id="dockSettingsButton" type="button"><span class="toolIcon">⋮</span><span class="toolLabel">Settings</span></button>
+      <button id="debugButton" type="button"><span class="toolIcon">ⓘ</span><span class="toolLabel">Debug</span></button>
+      <button id="redoButton" type="button" aria-label="Redo; swipe up to repeat"><span class="toolIcon">↪</span><span class="toolLabel">Redo</span></button>
+      <button id="undoButton" type="button" aria-label="Undo; swipe up to repeat"><span class="toolIcon">↶</span><span class="toolLabel">Undo</span></button>
+      <button id="indentButton" type="button" aria-label="Swipe right to indent; swipe left to outdent"><span id="indentGlyph">↹</span><span class="toolLabel">Indent</span></button>
+      <button id="boldButton" type="button"><span class="toolIcon"><b>B</b></span><span class="toolLabel">Bold</span></button>
+      <button id="selectionButton" type="button" aria-label="Swipe to select; tap to select to document end"><span class="toolIcon">↔</span><span class="toolLabel">Select</span></button>
+      <button id="italicButton" type="button"><span class="toolIcon"><i>I</i></span><span class="toolLabel">Italic</span></button>
+      <button id="moreToggleButton" type="button" aria-label="Show more tools"><span class="toolIcon">⌃</span><span class="toolLabel">More</span></button>
     </div>
     <div id="moreTools">
-      <button id="headingButton" type="button"><span class="toolIcon">H</span><span class="toolLabel">标题</span></button>
-      <button id="quoteButton" type="button"><span class="toolIcon">❞</span><span class="toolLabel">引用</span></button>
-      <button id="listButton" type="button"><span class="toolIcon">☷</span><span class="toolLabel">列表</span></button>
-      <button id="codeButton" type="button">`代码`</button>
-      <button id="linkButton" type="button">链接</button>
-      <button id="hrButton" type="button">分隔线</button>
-      <button id="unorderedListButton" type="button">无序列表</button>
-      <button id="orderedListButton" type="button">有序列表</button>
-      <button id="showBrowserBarButton" type="button">隐藏网址栏</button>
+      <button id="headingButton" type="button"><span class="toolIcon">H</span><span class="toolLabel">Heading</span></button>
+      <button id="quoteButton" type="button"><span class="toolIcon">❞</span><span class="toolLabel">Quote</span></button>
+      <button id="listButton" type="button"><span class="toolIcon">☷</span><span class="toolLabel">List</span></button>
+      <button id="codeButton" type="button">`Code`</button>
+      <button id="linkButton" type="button">Link</button>
+      <button id="hrButton" type="button">Horizontal rule</button>
+      <button id="unorderedListButton" type="button">Bulleted list</button>
+      <button id="orderedListButton" type="button">Numbered list</button>
+      <button id="showBrowserBarButton" type="button">Hide browser bar</button>
     </div>
   </nav>
   <input id="fallbackFolder" type="file" webkitdirectory multiple>
 
+  <script>
+    // Use the visual viewport so the layout resizes with the Android keyboard.
+    (() => {
+      const viewport = window.visualViewport;
+      let frame = 0;
+      const updateViewportSize = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          const height = viewport?.height ?? window.innerHeight;
+          const top = viewport?.offsetTop ?? 0;
+          document.documentElement.style.setProperty("--visual-viewport-height", `${height}px`);
+          document.documentElement.style.setProperty("--visual-viewport-top", `${top}px`);
+        });
+      };
+      updateViewportSize();
+      window.addEventListener("resize", updateViewportSize, { passive: true });
+      window.addEventListener("orientationchange", updateViewportSize, { passive: true });
+      if (viewport) {
+        viewport.addEventListener("resize", updateViewportSize, { passive: true });
+        viewport.addEventListener("scroll", updateViewportSize, { passive: true });
+      }
+    })();
+  </script>
   <script>
     (() => {
       const panel = document.querySelector("#debugPanel");
@@ -215,27 +231,27 @@
       const stamp = () => new Date().toLocaleTimeString();
       window.editorDebug = {
         log(message, isError = false) {
-          const line = `[${stamp()}] ${isError ? "[错误] " : ""}${String(message)}`;
+          const line = `[${stamp()}] ${isError ? "[Error] " : ""}${String(message)}`;
           log.textContent += `\n${line}`;
           log.scrollTop = log.scrollHeight;
           if (isError) {
             hadError = true;
             panel.hidden = false;
-            state.textContent = "检测到错误；调试界面已自动打开。";
+            state.textContent = "An error occurred. The debug panel has opened.";
             close.disabled = false;
-            close.textContent = "关闭调试";
+            close.textContent = "Close debug panel";
           }
         },
         ready() {
           ready = true;
-          this.log("编辑器初始化完成");
+          this.log("Editor initialized");
           close.disabled = false;
-          close.textContent = "进入编辑器";
+          close.textContent = "Enter editor";
           if (hadError) {
-            state.textContent = "编辑器已初始化，但启动过程中出现错误，请检查上方日志。";
+            state.textContent = "The editor initialized, but an error occurred. Check the log above.";
             return;
           }
-          state.textContent = "编辑器已完成初始化。此界面将在 1 秒后自动关闭，可随时从工具栏第二个按钮重新打开。";
+          state.textContent = "Initialization complete. This panel closes in 1 second. Reopen it with the second toolbar button.";
           setTimeout(() => { if (ready && !hadError) panel.hidden = true; }, 1000);
         },
         fail(message) { this.log(message, true); }
@@ -244,7 +260,7 @@
         try {
           if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
           else throw new Error("Clipboard API unavailable");
-          state.textContent = "日志已复制到剪贴板。";
+          state.textContent = "Log copied to clipboard.";
         } catch {
           const textarea = document.createElement("textarea");
           textarea.value = text;
@@ -254,7 +270,7 @@
           textarea.select();
           const copied = document.execCommand("copy");
           textarea.remove();
-          state.textContent = copied ? "日志已复制到剪贴板。" : "复制失败，请长按日志文本手动复制。";
+          state.textContent = copied ? "Log copied to clipboard." : "Copy failed. Long-press the log text to copy it manually.";
         }
       };
       document.querySelector("#copyAllDebugButton").addEventListener("click", () => copyText(log.textContent));
@@ -265,7 +281,7 @@
       });
       close.addEventListener("click", () => { panel.hidden = true; });
       window.addEventListener("error", event => {
-        const message = event.message || (event.target instanceof HTMLScriptElement ? "脚本或依赖模块加载失败" : "未知脚本错误");
+        const message = event.message || (event.target instanceof HTMLScriptElement ? "A script or dependency failed to load" : "Unknown script error");
         window.editorDebug.fail(message + (event.filename ? `\n${event.filename}:${event.lineno || 0}` : ""));
       }, true);
       window.addEventListener("unhandledrejection", event => {
@@ -273,25 +289,25 @@
         window.editorDebug.fail(reason?.stack || reason?.message || String(reason));
       });
       setTimeout(() => {
-        if (!ready) window.editorDebug.fail("启动超时：超过 15 秒仍未完成初始化。通常是外部模块加载失败或网络连接受阻。");
+        if (!ready) window.editorDebug.fail("Startup timed out after 15 seconds. An external module may have failed to load or the network may be unavailable.");
       }, 15000);
       document.querySelector("#debugButton").addEventListener("click", () => { panel.hidden = false; });
     })();
   </script>
-  <script type="importmap">
-    {
-      "imports": {
-        "@codemirror/state": "https://esm.sh/@codemirror/state@6.7.6",
-        "@codemirror/view": "https://esm.sh/@codemirror/view@6?external=@codemirror/state,@codemirror/view,@codemirror/language,@codemirror/commands,@lezer/highlight",
-        "@codemirror/language": "https://esm.sh/@codemirror/language@6.11.3?external=@codemirror/state,@codemirror/view,@codemirror/language,@codemirror/commands,@lezer/highlight",
-        "@codemirror/commands": "https://esm.sh/@codemirror/commands@6?external=@codemirror/state,@codemirror/view,@codemirror/language,@codemirror/commands,@lezer/highlight",
-        "@lezer/highlight": "https://esm.sh/@lezer/highlight@1.2.1"
-      }
+<script type="importmap">
+  {
+    "imports": {
+      "@codemirror/state": "https://esm.sh/@codemirror/state@6.7.6",
+      "@codemirror/view": "https://esm.sh/@codemirror/view@6?external=@codemirror/state,@codemirror/view,@codemirror/language,@codemirror/commands,@lezer/highlight",
+      "@codemirror/language": "https://esm.sh/@codemirror/language@6.11.3?external=@codemirror/state,@codemirror/view,@codemirror/language,@codemirror/commands,@lezer/highlight",
+      "@codemirror/commands": "https://esm.sh/@codemirror/commands@6?external=@codemirror/state,@codemirror/view,@codemirror/language,@codemirror/commands,@lezer/highlight",
+      "@lezer/highlight": "https://esm.sh/@lezer/highlight@1.2.1"
     }
-  </script>
-  <script type="module">
+  }
+</script>
+<script type="module">
     const statusForImport = document.querySelector("#status");
-    window.editorDebug?.log("开始加载 CodeMirror 及扩展模块");
+    window.editorDebug?.log("Loading CodeMirror and extensions");
     let modules;
     try {
       const shared = "external=@codemirror/state,@codemirror/view,@codemirror/language,@codemirror/commands,@lezer/highlight";
@@ -304,21 +320,21 @@
         import("https://esm.sh/@codemirror/state@6.7.6"),
         import("https://esm.sh/@lezer/highlight@1.2.1")
       ]);
-      window.editorDebug?.log("外部模块加载成功");
+      window.editorDebug?.log("External modules loaded");
     } catch (error) {
-      window.editorDebug?.fail(`CodeMirror 模块加载失败：${error.stack || error.message || error}`);
+      window.editorDebug?.fail(`Failed to load CodeMirror modules: ${error.stack || error.message || error}`);
       if (statusForImport) {
-        statusForImport.textContent = `CodeMirror 模块加载失败：${error.message || error}`;
+        statusForImport.textContent = `Failed to load CodeMirror modules: ${error.message || error}`;
         statusForImport.classList.add("error");
       }
       throw error;
     }
     const [{ basicSetup }, { undo, redo, undoDepth, redoDepth, selectCharLeft, selectCharRight, selectLineUp, selectLineDown, selectDocEnd }, { EditorView, Decoration, ViewPlugin, WidgetType },
-      { markdown }, { indentUnit }, { EditorState, StateEffect }, { tags }] = modules;
+      { markdown }, { indentUnit }, { EditorState, StateEffect, Compartment }, { tags }] = modules;
 
-    // ==================== 可配置的编辑器行为 ====================
-    // type="pair"：成对转换；type="single"：独立字符转换。
-    // source 字段是文件中真实保存的文本，display 字段只负责视觉显示。
+    // ==================== Configurable editor behavior ====================
+    // "pair" replaces a matching pair; "single" replaces one token.
+    // source is stored in the file; display is visual only.
     const EDITOR_CONFIG = {
       symbols: {
         enabled: true,
@@ -350,7 +366,8 @@
       highlighting: {
         headingMarkerColor: "Silver"
       },
-      display: { lineNumbers: false },
+      heading: { customSyntax: true },
+      display: { lineNumbers: false, lineHeight: 1.3 },
       selection: { unitDistance: 10, repeatInterval: 0.5 }
     };
 
@@ -365,14 +382,19 @@
       fontSizeMode: "chars",
       fontSizeValues: { em: 1, chars: 22.2 },
       lineNumbers: false,
+      lineHeight: 1.3,
       selectionUnitDistance: 10,
-      selectionRepeatInterval: 0.5
+      selectionRepeatInterval: 0.5,
+      indentMode: "spaces",
+      indentWidth: 4,
+      headingSyntaxEnabled: true,
     };
     let customSettings = {};
     const SETTINGS_STORAGE_KEY = "lightweight-markdown-editor-settings-v2";
     try { customSettings = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || "{}"); } catch { customSettings = {}; }
     delete customSettings.fontFamily;
     delete customSettings.fontCssUrl;
+    delete customSettings.language;
 
     function applySettings(custom = {}) {
       const merged = { ...DEFAULT_SETTINGS, ...custom };
@@ -382,40 +404,32 @@
       EDITOR_CONFIG.urls.markdownEnabled = merged.markdownUrlsEnabled;
       EDITOR_CONFIG.urls.angleEnabled = merged.angleUrlsEnabled;
       EDITOR_CONFIG.highlighting.headingMarkerColor = merged.headingMarkerColor;
+      EDITOR_CONFIG.tab.mode = merged.indentMode === "true-tab" ? "true-tab" : "spaces";
+      EDITOR_CONFIG.tab.spaces = Number(merged.indentWidth) >= 1 ? Math.min(8, Math.floor(Number(merged.indentWidth))) : 4;
+      EDITOR_CONFIG.tab.width = EDITOR_CONFIG.tab.spaces;
+      EDITOR_CONFIG.heading.customSyntax = merged.headingSyntaxEnabled !== false;
       EDITOR_CONFIG.font.selectedFile = merged.fontFileName || "";
       EDITOR_CONFIG.font.sizeMode = merged.fontSizeMode;
       EDITOR_CONFIG.font.sizeValues = { ...DEFAULT_SETTINGS.fontSizeValues, ...merged.fontSizeValues };
       EDITOR_CONFIG.display.lineNumbers = merged.lineNumbers;
+      EDITOR_CONFIG.display.lineHeight = Number(merged.lineHeight) > 0 ? Math.min(3, Math.max(0.5, Number(merged.lineHeight))) : DEFAULT_SETTINGS.lineHeight;
       EDITOR_CONFIG.selection.unitDistance = Number(merged.selectionUnitDistance) > 0 ? Number(merged.selectionUnitDistance) : DEFAULT_SETTINGS.selectionUnitDistance;
       EDITOR_CONFIG.selection.repeatInterval = Number(merged.selectionRepeatInterval) > 0 ? Number(merged.selectionRepeatInterval) : DEFAULT_SETTINGS.selectionRepeatInterval;
     }
 
-    function getCustomSettings() {
-      return {
-        symbolsEnabled: EDITOR_CONFIG.symbols.enabled,
-        symbols: Object.fromEntries(EDITOR_CONFIG.symbols.rules.map(({ id, enabled }) => [id, enabled])),
-        urlsEnabled: EDITOR_CONFIG.urls.enabled,
-        markdownUrlsEnabled: EDITOR_CONFIG.urls.markdownEnabled,
-        angleUrlsEnabled: EDITOR_CONFIG.urls.angleEnabled,
-        headingMarkerColor: EDITOR_CONFIG.highlighting.headingMarkerColor,
-        fontFileName: EDITOR_CONFIG.font.selectedFile,
-        lineNumbers: EDITOR_CONFIG.display.lineNumbers,
-        selectionUnitDistance: EDITOR_CONFIG.selection.unitDistance,
-        selectionRepeatInterval: EDITOR_CONFIG.selection.repeatInterval
-      };
-    }
 
     function saveSymbolSettings() { saveSettings(); }
     function saveSettings() {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(customSettings));
-      saveSettingsToWorkspace().catch(error => updateStatus(`设置保存失败：${error.message}`, true));
+      saveSettingsToWorkspace().catch(error => updateStatus(`Failed to save settings: ${error.message}`, true));
     }
     applySettings(customSettings);
+
 
     function resolveHighlightColor(rawColor) {
       const value = rawColor.trim();
       const shortHex = /^#([0-9a-f]{3})$/i.exec(value);
-      // #RGB 保留在配置中的原文，仅在实际应用颜色时展开为 #RRGGBB。
+      // Keep #RGB as entered; expand it only when applying the color.
       if (shortHex) return "#" + [...shortHex[1]].map(char => char + char).join("");
       return value;
     }
@@ -436,6 +450,7 @@
         const label = document.createElement("label");
         const input = document.createElement("input");
         input.type = "checkbox";
+        input.dataset.ruleId = rule.id;
         input.checked = rule.enabled;
         input.disabled = !EDITOR_CONFIG.symbols.enabled;
         input.addEventListener("change", () => {
@@ -470,13 +485,43 @@
           refreshVisualFormatting();
         };
       }
+      const headingSyntaxInput = $("#headingSyntaxEnabled");
+      headingSyntaxInput.checked = EDITOR_CONFIG.heading.customSyntax;
+      headingSyntaxInput.onchange = () => {
+        EDITOR_CONFIG.heading.customSyntax = headingSyntaxInput.checked;
+        customSettings.headingSyntaxEnabled = headingSyntaxInput.checked;
+        applyHeadingSyntax();
+        saveSettings();
+      };
+      const indentModeSelect = $("#indentModeSelect");
+      const indentWidthInput = $("#indentWidthInput");
+      indentModeSelect.value = EDITOR_CONFIG.tab.mode;
+      indentWidthInput.value = String(EDITOR_CONFIG.tab.spaces);
+      indentModeSelect.onchange = () => {
+        EDITOR_CONFIG.tab.mode = indentModeSelect.value === "true-tab" ? "true-tab" : "spaces";
+        customSettings.indentMode = EDITOR_CONFIG.tab.mode;
+        applyIndentSettings();
+        saveSettings();
+      };
+      indentWidthInput.onchange = () => {
+        const value = Number(indentWidthInput.value);
+        if (!Number.isInteger(value) || value < 1 || value > 8) {
+          indentWidthInput.value = String(EDITOR_CONFIG.tab.spaces);
+          return;
+        }
+        EDITOR_CONFIG.tab.spaces = value;
+        EDITOR_CONFIG.tab.width = value;
+        customSettings.indentWidth = value;
+        applyIndentSettings();
+        saveSettings();
+      };
       const colorInput = $("#headingMarkerColor");
       colorInput.value = EDITOR_CONFIG.highlighting.headingMarkerColor;
       colorInput.onchange = () => {
         const rawColor = colorInput.value.trim();
         const validSyntax = /^(#[0-9a-f]{3}|#[0-9a-f]{6})$/i.test(rawColor);
         if (!validSyntax && !CSS.supports("color", rawColor)) {
-          colorInput.setCustomValidity("请输入 CSS 颜色名称、#RGB 或 #RRGGBB。");
+          colorInput.setCustomValidity("Enter a CSS color name, #RGB or #RRGGBB.");
           colorInput.reportValidity();
           colorInput.value = EDITOR_CONFIG.highlighting.headingMarkerColor;
           return;
@@ -519,6 +564,31 @@
         applyLineNumberVisibility();
         saveSettings();
       };
+      const lineHeightInput = $("#lineHeightInput");
+      lineHeightInput.value = String(EDITOR_CONFIG.display.lineHeight);
+      let lineHeightSaveTimer;
+      lineHeightInput.oninput = () => {
+        clearTimeout(lineHeightSaveTimer);
+        const value = Number(lineHeightInput.value);
+        if (Number.isFinite(value) && value >= 0.5 && value <= 3) {
+          EDITOR_CONFIG.display.lineHeight = value;
+          customSettings.lineHeight = value;
+          applyEditorAppearance();
+        }
+        lineHeightSaveTimer = setTimeout(saveSettings, 400);
+      };
+      lineHeightInput.onchange = () => {
+        clearTimeout(lineHeightSaveTimer);
+        const value = Number(lineHeightInput.value);
+        if (!Number.isFinite(value) || value < 0.5 || value > 3) {
+          lineHeightInput.value = String(EDITOR_CONFIG.display.lineHeight);
+          return;
+        }
+        EDITOR_CONFIG.display.lineHeight = value;
+        customSettings.lineHeight = value;
+        applyEditorAppearance();
+        saveSettings();
+      };
       const fontFileSelect = $("#fontFileSelect");
       const refreshFontsButton = $("#refreshFontsButton");
       const fontSizeInput = $("#fontSizeValue");
@@ -533,7 +603,7 @@
         const mode = EDITOR_CONFIG.font.sizeMode;
         const rawValue = fontSizeInput.value.trim();
         if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(rawValue) || !Number.isFinite(Number(rawValue)) || Number(rawValue) <= 0) {
-          fontSizeInput.setCustomValidity("请输入大于 0 的数字，可包含任意位小数。");
+          fontSizeInput.setCustomValidity("Enter a number greater than 0. Decimals are allowed.");
           fontSizeInput.reportValidity();
           return;
         }
@@ -574,18 +644,29 @@
         try {
           await selectWorkspaceFont(fontFileSelect.value);
         } catch (error) {
-          updateStatus(`字体加载失败：${error.message}`, true);
+          updateStatus(`Font loading failed: ${error.message}`, true);
           fontFileSelect.value = EDITOR_CONFIG.font.selectedFile;
         }
       };
       refreshFontsButton.onclick = async () => {
         try {
           await refreshFontList(true);
-          updateStatus("字体列表已刷新");
+          updateStatus("Font list refreshed");
         } catch (error) {
-          updateStatus(`刷新字体失败：${error.message}`, true);
+          updateStatus(`Failed to refresh fonts: ${error.message}`, true);
         }
       };
+    }
+
+    function applyIndentSettings() {
+      if (editorView) editorView.dispatch({ effects: indentCompartment.reconfigure(createIndentExtensions()) });
+      applyEditorAppearance();
+    }
+    function applyHeadingSyntax() {
+      if (editorView) {
+        editorView.dispatch({ effects: markdownCompartment.reconfigure(createMarkdownLanguage()) });
+        refreshVisualFormatting();
+      }
     }
 
     function applyEditorAppearance() {
@@ -595,6 +676,7 @@
       style.textContent = `
         .cm-scroller, .cm-content { font-family: ${font.family}; }
         .cm-editor { font-size: ${font.sizeMode === "chars" ? `calc(100cqmin / ${font.sizeValues.chars})` : `${font.sizeValues.em}em`}; }
+        .cm-content, .cm-gutters { line-height: ${EDITOR_CONFIG.display.lineHeight}em; }
         .cm-scroller { tab-size: ${EDITOR_CONFIG.tab.width}; }`;
       document.head.querySelector("#editor-user-font-style")?.remove();
       document.head.append(style);
@@ -632,7 +714,7 @@
       };
       const cursorInside = (from, to) => cursorPositions.some(position => position >= from && position <= to);
 
-      // 统一符号转换：支持配对符号和独立符号；光标所在行始终显示源文本。
+      // Replace paired and standalone symbols; keep the active line in source form.
       if (EDITOR_CONFIG.symbols.enabled) {
         for (const rule of EDITOR_CONFIG.symbols.rules) {
           if (!rule.enabled) continue;
@@ -666,7 +748,7 @@
         }
       }
 
-      // Markdown 链接目标：只折叠网址本身，保留 ]( 和 )；光标进入网址时显示完整内容。
+      // Fold only the URL in Markdown links; reveal it when the cursor enters the URL.
       const addUrlDecoration = (url, from, to, limit) => {
         if (EDITOR_CONFIG.urls.revealWhenCursorInside && cursorInside(from, to)) return;
         const shortened = shortenUrl(url, limit);
@@ -689,11 +771,13 @@
         addUrlDecoration(url, from, from + url.length, EDITOR_CONFIG.urls.angleLinkMax);
       }
 
-      // 自定义四级标题：只给行首井号添加独立高亮，不改变文档内容。
-      for (let lineNumber = 1; lineNumber <= view.state.doc.lines; lineNumber++) {
-        const line = view.state.doc.line(lineNumber);
-        const headingMark = /^(#{1,4})(?!#)/.exec(line.text);
-        if (headingMark) decorations.push(Decoration.mark({ class: "cm-custom-heading-mark" }).range(line.from, line.from + headingMark[1].length));
+      // Highlight heading markers only when custom hash syntax is enabled.
+      if (EDITOR_CONFIG.heading.customSyntax) {
+        for (let lineNumber = 1; lineNumber <= view.state.doc.lines; lineNumber++) {
+          const line = view.state.doc.line(lineNumber);
+          const headingMark = /^(#{1,4})(?!#)/.exec(line.text);
+          if (headingMark) decorations.push(Decoration.mark({ class: "cm-custom-heading-mark" }).range(line.from, line.from + headingMark[1].length));
+        }
       }
 
       return Decoration.set(decorations, true);
@@ -720,7 +804,7 @@
     applyEditorAppearance();
     applyHeadingMarkerColor();
 
-    // 自定义 Markdown 语法：四级标题。
+    // Custom Markdown syntax for four heading levels.
     const customMarkdownExtension = {
       remove: ["ATXHeading"],
       defineNodes: [
@@ -752,10 +836,41 @@
         }
       }]
     };
-    const markdownLanguage = markdown({ extensions: [customMarkdownExtension] });
-    const initialDocument = `# ZD编辑器 / zde\n\n本编辑器针对安卓手机 Chrome 浏览器开发，不适合桌面环境。\n\n## 开始使用\n\n1. 在「设置」中打开一个工作文件夹。\n2. 从文件列表中选择文件，或新建文件。\n3. 编辑内容会自动保存到当前文件；新建文件需要先命名保存。\n\n## 编辑说明\n\n- 支持 .zd、.md、.markdown 和 .txt 等文本文件。\n- 使用四级自定义标题：#、##、###、####。井号标记默认显示为 Silver 银色。\n- 可在设置中调整字体、字号、标题标记颜色和网址折叠。\n- 撤销与重做支持点击，也支持按住后上下滑动连续操作。\n\n## 文件与权限\n\n工作文件夹需要由 Chrome 授权访问。重新打开浏览器后，可尝试恢复上次的工作区；如浏览器要求重新授权，请按提示操作。\n\n这是初始说明文档。你可以直接编辑，也可以打开自己的文件开始使用。\n`;
+    const markdownCompartment = new Compartment();
+    const indentCompartment = new Compartment();
+    function createMarkdownLanguage() {
+      return markdown({ extensions: EDITOR_CONFIG.heading.customSyntax ? [customMarkdownExtension] : [] });
+    }
+    function createIndentExtensions() {
+      return [indentUnit.of(getIndentUnit()), EditorState.tabSize.of(Math.max(1, Math.ceil(EDITOR_CONFIG.tab.width)))];
+    }
+    const markdownLanguage = createMarkdownLanguage();
+    const initialDocument = `# ZD Editor / zde
+
+A compact Markdown editor designed for Android Chrome.
+
+## Getting started
+
+1. Open a workspace folder from Settings.
+2. Select a file or create a new one.
+3. Changes to existing files are saved automatically. Save new files once to give them a name.
+
+## Editing
+
+- Supports .zd, .md, .markdown and .txt files.
+- Custom headings support # through ####, with no space required after the marker.
+- Configure indentation, symbols, heading syntax, fonts and URL folding in Settings.
+- Undo and redo support taps and vertical swipe gestures.
+
+## Files & permissions
+
+Chrome must grant access to the workspace folder. You can try restoring the previous workspace after restarting the browser; Chrome may ask you to grant access again.
+
+You can edit this guide or open one of your own files.
+`;
 
     const $ = selector => document.querySelector(selector);
+
     const editorRoot = $("#editor");
     const filenameElement = $("#filename");
     const statusElement = $("#status");
@@ -774,7 +889,7 @@
     let currentFontFileName = "";
     let currentFileHandle = null;
     let currentPath = "";
-    let currentFilename = "未命名.zd";
+    let currentFilename = "Untitled.zd";
     let dirty = false;
     let editorView;
     let replacingDocument = false;
@@ -814,11 +929,11 @@
           ? update.state.doc.lineAt(fromB).number
           : update.startState.doc.lineAt(fromA).number;
         if (deleted && inserted) {
-          changes.push(`插入“${formatHistoryText(inserted)}”并删除“${formatHistoryText(deleted)}”:行${line}`);
+          changes.push(`Inserted "${formatHistoryText(inserted)}" and deleted "${formatHistoryText(deleted)}" at line ${line}`);
         } else if (inserted) {
-          changes.push(`插入“${formatHistoryText(inserted)}”:行${line}`);
+          changes.push(`Inserted "${formatHistoryText(inserted)}" at line ${line}`);
         } else if (deleted) {
-          changes.push(`删除“${formatHistoryText(deleted)}”:行${line}`);
+          changes.push(`Deleted "${formatHistoryText(deleted)}" at line ${line}`);
         }
       });
       if (changes.length) recordEvent(`${action.label}${action.index}:${changes.join("；")}`);
@@ -831,7 +946,7 @@
     }
     function performHistoryStep(action, index) {
       if (!editorView) return false;
-      pendingHistoryAction = { label: action === "undo" ? "撤销" : "重做", index };
+      pendingHistoryAction = { label: action === "undo" ? "Undo" : "Redo", index };
       const pending = pendingHistoryAction;
       const changed = action === "undo" ? undo(editorView) : redo(editorView);
       if (pendingHistoryAction === pending) pendingHistoryAction = null;
@@ -903,7 +1018,7 @@
       up: selectLineUp,
       down: selectLineDown
     };
-    const selectionDirectionLabels = { left: "左", right: "右", up: "上", down: "下" };
+    const selectionDirectionLabels = { left: "left", right: "right", up: "up", down: "down" };
     let selectionGesture = null;
 
     function getSelectionUnitDistance() {
@@ -921,24 +1036,24 @@
       const selection = editorView.state.selection.main;
       const line = editorView.state.doc.lineAt(selection.head);
       const position = `${line.number}:${selection.head - line.from + 1}`;
-      recordEvent(`选区${selectionDirectionLabels[direction]}移${changed ? "" : "（已到边界）"}｜${source}｜${position}`);
+      recordEvent(`Selection ${selectionDirectionLabels[direction]}${changed ? "" : " (at boundary)"} | ${source} | ${position}`);
       return changed;
     }
     function startSelectionRepeat(gesture) {
       if (gesture.repeatTimer !== null) return;
       gesture.repeatTimer = setInterval(() => {
         if (selectionGesture !== gesture || !gesture.edgeActive || gesture.backtrack >= gesture.unitDistance) return;
-        runSelectionStep(gesture.edgeDirection, "屏幕边缘定时重复");
+        runSelectionStep(gesture.edgeDirection, "edge repeat");
       }, EDITOR_CONFIG.selection.repeatInterval * 1000);
       gesture.repeatPaused = false;
-      recordEvent(`选区进入边缘重复｜${selectionDirectionLabels[gesture.edgeDirection]}移`);
+      recordEvent(`Selection edge repeat | ${selectionDirectionLabels[gesture.edgeDirection]}`);
     }
     function finishSelectionGesture(event, reason) {
       const gesture = selectionGesture;
       if (!gesture || (event && gesture.pointerId !== event.pointerId)) return;
       stopSelectionRepeat(gesture);
       selectionGesture = null;
-      recordEvent(`选区操作结束：${reason}`);
+      recordEvent(`Selection ended: ${reason}`);
     }
     function installSelectionGesture(button) {
       button.addEventListener("pointerdown", event => {
@@ -984,12 +1099,12 @@
             : 0;
           while (gesture.reverseSteps < reverseTarget) {
             const reverseDirection = gesture.edgeDirection === "left" ? "right" : gesture.edgeDirection === "right" ? "left" : gesture.edgeDirection === "up" ? "down" : "up";
-            runSelectionStep(reverseDirection, "反向滑动");
+            runSelectionStep(reverseDirection, "reverse swipe");
             gesture.didSelect = true;
             gesture.reverseSteps++;
           }
           while (gesture.reverseSteps > reverseTarget) {
-            runSelectionStep(gesture.edgeDirection, "反向回退");
+            runSelectionStep(gesture.edgeDirection, "reverse backtrack");
             gesture.didSelect = true;
             gesture.reverseSteps--;
           }
@@ -999,7 +1114,7 @@
             stopSelectionRepeat(gesture);
             if (gesture.backtrack < gesture.unitDistance * 2 && !gesture.repeatPaused) {
               gesture.repeatPaused = true;
-              recordEvent("选区边缘重复已暂停｜等待继续反滑以开始反向选区");
+              recordEvent("Edge repeat paused | continue swiping backward to reverse selection");
             }
           }
           event.preventDefault();
@@ -1014,7 +1129,7 @@
             ? (sign < 0 ? "left" : "right")
             : (sign < 0 ? "up" : "down");
           for (let i = 0; i < steps; i++) {
-            runSelectionStep(direction, "单位距离滑动");
+            runSelectionStep(direction, "unit-distance swipe");
             gesture.didSelect = true;
           }
           gesture.lastStepCoordinate += sign * steps * gesture.unitDistance;
@@ -1047,9 +1162,9 @@
         selectionGesture = null;
         if (!gesture.didSelect) {
           selectDocEnd({ state: editorView.state, dispatch: transaction => editorView.dispatch(transaction) });
-          recordEvent("选区：从当前光标位置选择到全文结尾");
+          recordEvent("Selection: from cursor to document end");
         }
-        recordEvent("选区操作结束：pointerup");
+        recordEvent("Selection ended: pointerup");
         event.preventDefault();
       });
       button.addEventListener("pointercancel", event => finishSelectionGesture(event, "pointercancel"));
@@ -1057,18 +1172,18 @@
       button.addEventListener("click", event => {
         if (event.detail === 0 && !selectionGesture) {
           selectDocEnd({ state: editorView.state, dispatch: transaction => editorView.dispatch(transaction) });
-          recordEvent("选区：从当前光标位置选择到全文结尾（键盘触发）");
+          recordEvent("Selection: from cursor to document end (keyboard)");
         }
       });
     }
 
     function updateFilename() {
-      filenameElement.textContent = (currentPath || currentFilename || "未命名.zd") + (dirty ? "  • 未保存" : "");
+      filenameElement.textContent = (currentPath || currentFilename || "Untitled.zd") + (dirty ? "  • Unsaved" : "");
       updateResumeBanner();
     }
     function updateResumeBanner() {
-      const folder = directoryHandle?.name || "未打开文件夹";
-      const file = currentPath || currentFilename || "未选择文件";
+      const folder = directoryHandle?.name || "No folder open";
+      const file = currentPath || currentFilename || "No file selected";
       const hasSession = !!directoryHandle;
       $("#resumeBanner").hidden = !hasSession || resumeBannerDismissed;
       $("#resumeDescription").textContent = `${folder} / ${file}`;
@@ -1078,14 +1193,14 @@
       updateFilename();
       if (dirty) {
         if (currentFileHandle && !fallbackMode) {
-          updateStatus("修改已暂存，等待自动保存…");
+          updateStatus("Changes pending; waiting to auto-save…");
           clearTimeout(autoSaveTimer);
           autoSaveTimer = setTimeout(() => flushAutoSave(), 500);
-        } else if (fallbackMode) updateStatus("已修改；此浏览器模式只能手动下载保存");
-        else updateStatus("已修改；首次保存请先命名文件");
+        } else if (fallbackMode) updateStatus("Modified; this browser can only save by download");
+        else updateStatus("Modified; name the file to save it");
       } else {
         autoSaveError = false;
-        updateStatus("已保存");
+        updateStatus("Saved");
       }
     }
     async function flushAutoSave() {
@@ -1104,14 +1219,14 @@
           if (currentFileHandle === handle) currentFileVersion = getFileVersion(savedFile);
           if (currentFileHandle === handle && getDocumentText() === text) {
             setDirty(false);
-            recordEvent("已自动保存");
+            recordEvent("Auto-saved");
           } else if (currentFileHandle === handle) {
             clearTimeout(autoSaveTimer);
             autoSaveTimer = setTimeout(() => flushAutoSave(), 500);
           }
         } catch (error) {
           autoSaveError = true;
-          updateStatus(`自动保存失败：${error.message}`, true);
+          updateStatus(`Auto-save failed: ${error.message}`, true);
         } finally {
           autoSavePromise = null;
         }
@@ -1127,7 +1242,7 @@
       return !!a && !!b && a.lastModified === b.lastModified && a.size === b.size;
     }
     function replaceEditorDocument(text) {
-      // 文件切换/外部重载必须创建全新的 EditorState，避免继承上一份文档的撤销历史。
+      // Create a fresh EditorState on file switches and external reloads to reset undo history.
       pendingHistoryAction = null;
       historyGesture = null;
       editorView.setState(EditorState.create({ doc: text, extensions: editorExtensions }));
@@ -1140,10 +1255,10 @@
       currentFileHandle = handle;
       currentFileVersion = null;
       currentPath = path || "";
-      currentFilename = path?.split("/").at(-1) || "未命名.zd";
+      currentFilename = path?.split("/").at(-1) || "Untitled.zd";
       setDirty(false);
       updateFileSelection();
-      persistWorkspace().catch(error => updateStatus(`无法保存恢复信息：${error.message}`, true));
+      persistWorkspace().catch(error => updateStatus(`Could not save workspace state: ${error.message}`, true));
     }
 
     async function checkExternalFileUpdate() {
@@ -1171,16 +1286,16 @@
         dirty = false;
         autoSaveError = false;
         updateFilename();
-        recordEvent("已检测到外部修改并重新加载", "notice");
+        recordEvent("External changes detected; file reloaded", "notice");
       })().catch(error => {
-        updateStatus(`检查文件更新失败：${error.message}`, true);
+        updateStatus(`Failed to check for file changes: ${error.message}`, true);
       }).finally(() => {
         externalCheckPromise = null;
       });
       return externalCheckPromise;
     }
 
-    // IndexedDB 用来跨浏览器重启保存 FileSystemDirectoryHandle。
+    // IndexedDB persists the FileSystemDirectoryHandle across browser restarts.
     const DB_NAME = "lightweight-markdown-editor";
     const DB_STORE = "workspace";
     function openDatabase() {
@@ -1250,7 +1365,7 @@
         return;
       }
       const entry = fontFiles.find(item => item.name === fileName);
-      if (!entry) throw new Error(`字体文件不存在：${fileName}`);
+      if (!entry) throw new Error(`Font file not found: ${fileName}`);
       if (!forceReload && currentFontFace && currentFontFileName === fileName) {
         const select = $("#fontFileSelect");
         if (select) select.value = fileName;
@@ -1290,7 +1405,7 @@
       const refreshButton = $("#refreshFontsButton");
       if (!directoryHandle || fallbackMode) {
         fontFiles = [];
-        select.replaceChildren(new Option("请先打开工作文件夹", ""));
+        select.replaceChildren(new Option("Open a workspace folder first", ""));
         select.disabled = true;
         refreshButton.disabled = true;
         await unloadWorkspaceFont();
@@ -1306,7 +1421,7 @@
       }
       fontFiles.sort((a, b) => a.name.localeCompare(b.name, "zh-CN", { numeric: true, sensitivity: "base" }));
 
-      select.replaceChildren(new Option("系统默认字体", ""));
+      select.replaceChildren(new Option("System default", ""));
       for (const item of fontFiles) select.add(new Option(item.name, item.name));
       select.disabled = false;
       refreshButton.disabled = false;
@@ -1343,16 +1458,22 @@
       } catch (error) {
         if (error?.name !== "NotFoundError") throw error;
       }
-      // 先以文件中的默认值为基础，再由当前版本默认值更新，最后覆盖用户自定义值。
+      // Merge saved defaults, current defaults, then user overrides.
       const currentDefaults = { ...savedDefaults, ...DEFAULT_SETTINGS };
       delete customSettings.fontFamily;
       delete customSettings.fontCssUrl;
+      delete customSettings.language;
       applySettings({ ...currentDefaults, ...customSettings });
       await saveSettingsToWorkspace();
       applyEditorAppearance();
       applyHeadingMarkerColor();
-      if (editorView) applyLineNumberVisibility();
-      if (editorView) renderSymbolSettings();
+      if (editorView) {
+        applyLineNumberVisibility();
+        applyIndentSettings();
+        applyHeadingSyntax();
+        refreshVisualFormatting();
+        renderSymbolSettings();
+      }
     }
 
     async function verifyPermission(handle, readWrite = true, request = false) {
@@ -1380,7 +1501,7 @@
       await refreshFontList(false);
       renderFileList();
       folderNameElement.textContent = directoryHandle.name;
-      fileCountElement.textContent = `${files.length} 个文件`;
+      fileCountElement.textContent = `${files.length} files`;
       $("#refreshButton").disabled = false;
       $("#newButton").disabled = false;
       $("#saveButton").disabled = false;
@@ -1391,7 +1512,7 @@
       if (!files.length) {
         const empty = document.createElement("div");
         empty.className = "empty";
-        empty.textContent = "这个文件夹中没有找到 .md、.markdown、.zd 或 .txt 文件。";
+        empty.textContent = "No .md, .markdown, .zd or .txt files were found in this folder.";
         fileListElement.append(empty);
         return;
       }
@@ -1414,23 +1535,23 @@
     async function openWorkspaceFile(file) {
       if (dirty && currentFileHandle && !fallbackMode) {
         await flushAutoSave();
-        if (dirty) return updateStatus("自动保存未成功，暂不能切换文件", true);
-      } else if (dirty && !confirm("当前文件尚未保存，仍然切换文件吗？")) return;
+        if (dirty) return updateStatus("Auto-save failed. Cannot switch files yet.", true);
+      } else if (dirty && !confirm("The current file has unsaved changes. Switch files anyway?")) return;
       try {
         const blob = file.handle ? await file.handle.getFile() : file.file;
         setDocument(await blob.text(), file.path, file.handle || null);
         if (file.handle) currentFileVersion = getFileVersion(blob);
-        recordEvent("已打开文件");
+        recordEvent("File opened");
       } catch (error) {
-        updateStatus(`打开失败：${error.message}`, true);
+        updateStatus(`Failed to open file: ${error.message}`, true);
       }
     }
 
     async function openFolder() {
       if (dirty && currentFileHandle && !fallbackMode) {
         await flushAutoSave();
-        if (dirty) return updateStatus("自动保存未成功，暂不能切换文件夹", true);
-      } else if (dirty && !confirm("当前文件尚未保存，仍然切换文件夹吗？")) return;
+        if (dirty) return updateStatus("Auto-save failed. Cannot switch folders yet.", true);
+      } else if (dirty && !confirm("The current file has unsaved changes. Switch folders anyway?")) return;
       if (!isDirectoryPickerAvailable) {
         fallbackFolder.click();
         return;
@@ -1451,10 +1572,10 @@
         if (files.length) await openWorkspaceFile(files[0]);
         else {
           setDocument("", "");
-          updateStatus("文件夹已打开，但没有找到文本文件");
+          updateStatus("Folder opened, but no text files were found.");
         }
       } catch (error) {
-        if (error?.name !== "AbortError") updateStatus(`打开文件夹失败：${error.message}`, true);
+        if (error?.name !== "AbortError") updateStatus(`Failed to open folder: ${error.message}`, true);
       }
     }
 
@@ -1463,17 +1584,17 @@
         const saved = await dbGet("lastWorkspace");
         if (!saved?.directoryHandle) {
           restoreButton.hidden = true;
-          updateStatus("尚无可恢复的文件夹");
+          updateStatus("No workspace to restore.");
           return;
         }
         await unloadWorkspaceFont();
         directoryHandle = saved.directoryHandle;
         EDITOR_CONFIG.font.selectedFile = "";
         updateResumeBanner();
-        $("#resumeDescription").textContent = `${directoryHandle.name} / ${saved.currentPath || "未选择文件"}`;
+        $("#resumeDescription").textContent = `${directoryHandle.name} / ${saved.currentPath || "No file selected"}`;
         if (!await verifyPermission(directoryHandle, true, false)) {
           restoreButton.hidden = false;
-          updateStatus("上次文件夹已找到，需要重新授权访问", false, true);
+          updateStatus("Previous folder found. Access must be granted again.", false, true);
           return;
         }
         restoreButton.hidden = true;
@@ -1485,19 +1606,19 @@
         if (lastFile) await openWorkspaceFile(lastFile);
         else {
           setDocument("", "");
-          updateStatus("已恢复文件夹，但其中没有可编辑的文本文件");
+          updateStatus("Workspace restored, but no editable text files were found.");
         }
         resumeBannerDismissed = true;
         updateResumeBanner();
-        recordEvent("已恢复上次文件夹和文件", "notice");
+        recordEvent("Previous folder and file restored", "notice");
       } catch (error) {
         restoreButton.hidden = false;
-        updateStatus(`恢复失败：${error.message}`, true);
+        updateStatus(`Restore failed: ${error.message}`, true);
       }
     }
 
     async function writeHandle(handle, text) {
-      if (!await verifyPermission(handle, true, false)) throw new Error("没有获得文件写入权限；请重新授权文件夹后再保存");
+      if (!await verifyPermission(handle, true, false)) throw new Error("Write permission was not granted. Re-authorize the folder before saving.");
       const writable = await handle.createWritable();
       try {
         await writable.write(text);
@@ -1513,10 +1634,10 @@
       autoSaveTimer = null;
       if (autoSavePromise) await autoSavePromise;
       if (fallbackMode) return downloadTextFile();
-      if (!directoryHandle) return updateStatus("请先打开一个文件夹", true);
+      if (!directoryHandle) return updateStatus("Open a folder first.", true);
       try {
         if (!currentFileHandle) {
-          const suggested = prompt("新文件名（保存到当前文件夹根目录）：", currentFilename || "未命名.zd");
+          const suggested = prompt("New file name (saved in the workspace root):", currentFilename || "Untitled.zd");
           if (!suggested) return;
           const name = suggested.trim().replaceAll("/", "／");
           if (!name) return;
@@ -1530,16 +1651,16 @@
         setDirty(false);
         await refreshFileList();
         await persistWorkspace();
-        recordEvent("已保存到文件夹");
+        recordEvent("Saved to folder");
       } catch (error) {
-        updateStatus(`保存失败：${error.message}`, true);
+        updateStatus(`Save failed: ${error.message}`, true);
       }
     }
     async function saveAs() {
       if (currentFileHandle && dirty && !fallbackMode) await flushAutoSave();
       if (!directoryHandle || fallbackMode) return downloadTextFile();
-      const suggested = currentFilename || "未命名.zd";
-      const input = prompt("另存为文件名（保存到当前文件夹根目录）：", suggested);
+      const suggested = currentFilename || "Untitled.zd";
+      const input = prompt("Save as (saved in the workspace root):", suggested);
       if (!input) return;
       const name = input.trim().replaceAll("/", "／");
       if (!name) return;
@@ -1554,9 +1675,9 @@
         setDirty(false);
         await refreshFileList();
         await persistWorkspace();
-        recordEvent("已另存为");
+        recordEvent("Saved as");
       } catch (error) {
-        updateStatus(`另存为失败：${error.message}`, true);
+        updateStatus(`Save as failed: ${error.message}`, true);
       }
     }
     function downloadTextFile() {
@@ -1564,32 +1685,32 @@
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = currentFilename || "未命名.zd";
+      link.download = currentFilename || "Untitled.zd";
       document.body.append(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setDirty(false);
-      recordEvent("已下载文件（当前浏览器不支持直接写回）");
+      recordEvent("File downloaded (direct write-back is not supported by this browser)");
     }
 
     async function newFile() {
       if (dirty && currentFileHandle && !fallbackMode) {
         await flushAutoSave();
-        if (dirty) return updateStatus("自动保存未成功，暂不能新建文件", true);
-      } else if (dirty && !confirm("当前文件尚未保存，仍然新建吗？")) return;
+        if (dirty) return updateStatus("Auto-save failed. Cannot create a new file yet.", true);
+      } else if (dirty && !confirm("The current file has unsaved changes. Create a new file anyway?")) return;
       currentFileHandle = null;
       currentPath = "";
-      currentFilename = "未命名.zd";
+      currentFilename = "Untitled.zd";
       setDocument("", "");
       editorView.focus();
-      updateStatus("新建文件；保存时会写入当前文件夹");
+      updateStatus("New file; it will be saved in the current folder.");
     }
 
-    // 不支持目录句柄的浏览器：通过 webkitdirectory 导入目录快照，保存时只能下载。
+    // Without directory handles, import a read-only webkitdirectory snapshot and save by download.
     fallbackFolder.addEventListener("change", async event => {
       const selected = [...(event.target.files || [])];
       event.target.value = "";
       if (!selected.length) return;
-      if (dirty && !confirm("当前文件有未保存的修改，仍然切换文件夹吗？")) return;
+      if (dirty && !confirm("The current file has unsaved changes. Switch folders anyway?")) return;
       fallbackMode = true;
       directoryHandle = null;
       files = selected.filter(file => isTextFile(file.name)).map(file => ({
@@ -1597,8 +1718,8 @@
         name: file.name,
         file
       })).sort((a, b) => a.path.localeCompare(b.path, "zh-CN", { numeric: true }));
-      folderNameElement.textContent = selected[0].webkitRelativePath?.split("/")[0] || "导入的文件夹";
-      fileCountElement.textContent = `${files.length} 个文件（只读导入）`;
+      folderNameElement.textContent = selected[0].webkitRelativePath?.split("/")[0] || "Imported folder";
+      fileCountElement.textContent = `${files.length} files (read-only import)`;
       $("#refreshButton").disabled = true;
       $("#newButton").disabled = false;
       $("#saveButton").disabled = false;
@@ -1607,17 +1728,16 @@
       if (files.length) {
         const file = files[0];
         setDocument(await file.file.text(), file.path, null);
-        updateStatus("目录已导入；保存将下载文件，不能覆盖原文件");
+        updateStatus("Folder imported. Saving downloads a copy; the source file cannot be overwritten.");
       }
     });
 
-    window.editorDebug?.log("开始创建 CodeMirror 编辑器实例");
+    window.editorDebug?.log("Creating the CodeMirror editor");
     const editorExtensions = [
         basicSetup,
-        markdownLanguage,
+        markdownCompartment.of(markdownLanguage),
         visualFormatting,
-        indentUnit.of(getIndentUnit()),
-        EditorState.tabSize.of(Math.max(1, Math.ceil(EDITOR_CONFIG.tab.width))),
+        indentCompartment.of(createIndentExtensions()),
         EditorView.lineWrapping,
         EditorView.updateListener.of(update => {
           if (update.docChanged && !replacingDocument) setDirty(true);
@@ -1639,7 +1759,7 @@
 
     statusSyncEnabled = true;
     installSelectionGesture($("#selectionButton"));
-    recordEvent("编辑器加载成功");
+    recordEvent("Editor loaded successfully");
     renderSymbolSettings();
     applyLineNumberVisibility();
     function toggleSettings() { $("#settingsPanel").hidden = !$("#settingsPanel").hidden; }
@@ -1650,10 +1770,10 @@
       try {
         if (directoryHandle?.requestPermission) {
           const permission = await directoryHandle.requestPermission({ mode: "readwrite" });
-          if (permission !== "granted") throw new Error("未获得文件夹访问权限");
+          if (permission !== "granted") throw new Error("Folder access was not granted.");
         }
         await restoreLastWorkspace();
-      } catch (error) { updateStatus(`恢复失败：${error.message}`, true); }
+      } catch (error) { updateStatus(`Restore failed: ${error.message}`, true); }
     }
     $("#restoreButton").addEventListener("click", restoreFromButton);
     $("#resumeNowButton").addEventListener("click", restoreFromButton);
@@ -1662,8 +1782,8 @@
     });
     window.addEventListener("focus", checkExternalFileUpdate);
     $("#refreshButton").addEventListener("click", async () => {
-      try { await refreshFileList(); updateStatus("文件列表已刷新"); }
-      catch (error) { updateStatus(`刷新失败：${error.message}`, true); }
+      try { await refreshFileList(); updateStatus("File list refreshed"); }
+      catch (error) { updateStatus(`Refresh failed: ${error.message}`, true); }
     });
     $("#newButton").addEventListener("click", newFile);
     $("#saveButton").addEventListener("click", saveFile);
@@ -1698,7 +1818,7 @@
       editorView.dispatch({ changes });
       editorView.focus();
     }
-    function wrapSelection(before, after = before, placeholder = "文字") {
+    function wrapSelection(before, after = before, placeholder = "text") {
       const { from, to } = editorView.state.selection.main;
       const selected = editorView.state.sliceDoc(from, to) || placeholder;
       editorView.dispatch({ changes: { from, to, insert: before + selected + after }, selection: { anchor: from + before.length, head: from + before.length + selected.length } });
@@ -1731,28 +1851,28 @@
     installHistoryGesture($("#redoButton"), "redo");
     const browserBarButton = $("#showBrowserBarButton");
     function updateBrowserBarButton() {
-      browserBarButton.textContent = document.fullscreenElement ? "显示网址栏" : "隐藏网址栏";
+      browserBarButton.textContent = document.fullscreenElement ? "Show browser bar" : "Hide browser bar";
     }
     document.addEventListener("fullscreenchange", updateBrowserBarButton);
     browserBarButton.addEventListener("click", async () => {
       try {
         if (document.fullscreenElement) {
           await document.exitFullscreen();
-          updateStatus("已退出全屏；浏览器网址栏已恢复");
+          updateStatus("Exited fullscreen; browser bar restored.");
         } else if (document.documentElement.requestFullscreen) {
           await document.documentElement.requestFullscreen();
-          updateStatus("已进入全屏；点击「显示网址栏」即可退出");
+          updateStatus("Entered fullscreen. Tap 'Show browser bar' to exit.");
         } else {
-          updateStatus("当前浏览器不支持网页全屏接口；请从屏幕顶部下滑显示网址栏", true);
+          updateStatus("Fullscreen is not supported. Swipe down from the top to show the browser bar.", true);
         }
-      } catch (error) { updateStatus(`浏览器未允许切换全屏：${error.message}`, true); }
+      } catch (error) { updateStatus(`The browser did not allow fullscreen: ${error.message}`, true); }
       updateBrowserBarButton();
     });
     const moreTools = $("#moreTools");
     function setMoreTools(open) {
       moreTools.classList.toggle("open", open);
       $("#moreToggleButton .toolIcon").textContent = open ? "⌄" : "⌃";
-      $("#moreToggleButton").setAttribute("aria-label", open ? "收起更多工具" : "展开更多工具");
+      $("#moreToggleButton").setAttribute("aria-label", open ? "Hide extra tools" : "Show more tools");
     }
     $("#moreToggleButton").addEventListener("click", () => setMoreTools(!moreTools.classList.contains("open")));
     let dockTouchY = null;
@@ -1763,7 +1883,7 @@
       if (dy < -28) setMoreTools(true); else if (dy > 28) setMoreTools(false);
     }, { passive: true });
     $("#folderButton").disabled = !isDirectoryPickerAvailable && !("webkitdirectory" in fallbackFolder);
-    updateStatus(isDirectoryPickerAvailable ? "选择一个文件夹开始" : "当前浏览器仅支持目录导入和下载保存");
+    updateStatus(isDirectoryPickerAvailable ? "Choose a folder to get started." : "This browser only supports folder import and download saving.");
     updateResumeBanner();
     if (isDirectoryPickerAvailable) {
       try {
@@ -1772,15 +1892,15 @@
           directoryHandle = saved.directoryHandle;
           restoreButton.hidden = false;
           updateResumeBanner();
-          $("#resumeDescription").textContent = `${directoryHandle.name} / ${saved.currentPath || "未选择文件"}`;
+          $("#resumeDescription").textContent = `${directoryHandle.name} / ${saved.currentPath || "No file selected"}`;
           if (await verifyPermission(directoryHandle, true, false)) {
             await restoreLastWorkspace();
           } else {
-            updateStatus("找到上次文件夹；点击「恢复上次文件夹」重新授权", false, true);
+            updateStatus("Previous folder found. Tap 'Restore last folder' to grant access again.", false, true);
           }
         }
       } catch (error) {
-        updateStatus(`读取恢复信息失败：${error.message}`, true);
+        updateStatus(`Failed to read workspace recovery data: ${error.message}`, true);
       }
     }
     window.editorDebug?.ready();

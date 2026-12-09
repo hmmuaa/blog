@@ -9,7 +9,8 @@
     },
     "symbols": {
       "asterisk": true
-    }
+    },
+    "lineHeight": 1.5
   },
   "defaults": {
     "symbolsEnabled": true,
@@ -29,7 +30,11 @@
       "chars": 22.2
     },
     "lineNumbers": false,
+    "lineHeight": 1.3,
     "selectionUnitDistance": 10,
-    "selectionRepeatInterval": 0.5
+    "selectionRepeatInterval": 0.5,
+    "indentMode": "spaces",
+    "indentWidth": 4,
+    "headingSyntaxEnabled": true
   }
 }
