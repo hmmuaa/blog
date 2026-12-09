@@ -1,0 +1,2166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>ZD Editor / zde</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      --page: #f5f6f8;
+      --surface: #fff;
+      --line: #d9dde4;
+      --text: #20242b;
+      --muted: #737b87;
+      --accent: #2867d8;
+      --button: #fff;
+      --button-hover: #edf2fb;
+      --selected: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --page: #17191d; --surface: #202329; --line: #383d46;
+        --text: #e7e9ed; --muted: #a0a7b2; --accent: #8ab4ff;
+        --button: #292e36; --button-hover: #343c49;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; }
+    body { position: fixed; inset-inline: 0; top: var(--visual-viewport-top, 0px); width: 100%; height: var(--visual-viewport-height, 100vh); min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--page); color: var(--text); }
+    #resumeBanner { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--line); background: var(--surface); font-size: 12px; }
+    #resumeBanner[hidden] { display: none; }
+    #resumeDescription { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+    button { min-height: 35px; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--button); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; touch-action: manipulation; }
+    button:hover { background: var(--button-hover); }
+    button.primary { border-color: var(--accent); color: var(--accent); }
+    button:disabled { opacity: .45; cursor: default; }
+    #debugPanel { position: absolute; z-index: 50; inset: 8px 8px calc(var(--dock-height, 60px) + 8px); display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 32px #0005; font-size: 13px; }
+    #debugPanel[hidden] { display: none; }
+    .debugHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    #debugState { color: var(--muted); font-size: 12px; }
+    #debugLog { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, monospace; }
+    .debugActions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    #debugLineCount { width: 58px; min-height: 35px; padding: 0 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); font: inherit; }
+    #debugLog { user-select: text; -webkit-user-select: text; }
+    #settingsPanel { position: absolute; z-index: 20; inset: 8px 8px 76px; overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 32px #0003; font-size: 13px; }
+    #settingsPanel[hidden] { display: none; }
+    .settingsHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+    #settingsTabs { display: flex; gap: 6px; margin: 0 0 10px; border-bottom: 1px solid var(--line); }
+    #settingsTabs button { flex: 1; border-radius: 8px 8px 0 0; border-bottom-width: 2px; }
+    #settingsTabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 700; }
+    .settingsTabPage[hidden] { display: none; }
+    #settingsFileList { max-height: 58vh; min-height: 42vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
+    .fontExpression { display: inline-flex; align-items: center; gap: 2px; font-family: ui-monospace, monospace; }
+    .fontExpression code { font-size: 12px; }
+    .fontValueInput { width: 82px; }
+    .settingRow { display: flex; align-items: center; gap: 8px; min-height: 30px; flex-wrap: wrap; }
+    .settingSectionTitle { margin: 13px 0 5px; padding-bottom: 4px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+    .settingRow input[type="number"], .settingRow input[type="text"], .settingRow select { min-height: 30px; max-width: 150px; padding: 3px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); font: inherit; }
+    .settingRow input[type="checkbox"], .settingRules input { accent-color: var(--accent); }
+    .settingsIntro { margin: 4px 0 8px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+    .settingRules { display: flex; flex-wrap: wrap; gap: 6px 16px; padding-left: 22px; }
+    .settingRules label { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; }
+    .settingsNote { margin: 7px 0 0; color: var(--muted); font-size: 11px; }
+    #statusbar { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; min-height: 29px; padding: 4px 11px; border-top: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 12px; }
+    #filename { min-width: 0; margin-left: auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; cursor: pointer; }
+    #status { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+    #status.error { color: #d14b4b; }
+    #status.notice { color: #c58a24; }
+    #undoButton, #redoButton, #selectionButton, #cursorButton, #moveLineButton { touch-action: none; user-select: none; -webkit-user-select: none; }
+    #undoButton:active, #redoButton:active, #selectionButton:active, #cursorButton:active, #moveLineButton:active { background: var(--button-hover); }
+    #selectionUnitDistance, #selectionRepeatInterval, #cursorUnitDistance, #cursorRepeatInterval { width: 78px; min-height: 32px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); font: inherit; }
+    #workspace { display: flex; flex: 1; min-height: 0; overflow: hidden; }
+    #folderName { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
+    #fileCount { margin-left: auto; white-space: nowrap; }
+    .fileItem { display: block; width: 100%; min-height: 35px; padding: 7px 9px; margin: 1px 0; border: 0; border-radius: 6px; background: transparent; text-align: left; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+    .fileItem:hover { background: var(--button-hover); }
+    .fileItem.active { background: var(--selected); color: var(--accent); font-weight: 600; }
+    .empty { padding: 14px 10px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    main { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+    #editor { height: 100%; container-type: size; }
+    .cm-editor { height: 100%; font-size: 15px; }
+    .cm-scroller { overflow: auto; font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; }
+    .cm-content { padding: 14px 0 28px; }
+    .cm-folded-url { opacity: .72; color: var(--accent); }
+    .cm-custom-heading-mark { color: var(--custom-heading-marker-color, Silver); }
+    .cm-gutters { background: var(--surface); border-right: 1px solid var(--line); }
+    #editor.hide-gutters .cm-gutters { display: none; }
+    .cm-activeLineGutter, .cm-activeLine { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+    #bottomDock { position: relative; z-index: 10; flex: 0 0 auto; padding: 5px 7px calc(5px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--surface); }
+    #toolRow { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; overflow: hidden; }
+    #toolRow button { width: 100%; min-width: 0; min-height: 42px; padding: 0 2px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+    .toolIcon { font-size: 18px; line-height: 1.1; }
+    .toolLabel { font-size: 10px; line-height: 1.2; white-space: nowrap; }
+    #indentButton { min-width: 0; touch-action: pan-y; }
+    #dockSettingsButton { touch-action: none; user-select: none; -webkit-user-select: none; }
+    #indentGlyph { font-size: 21px; line-height: 1; }
+    #moreTools { display: none; flex-wrap: wrap; gap: 6px; padding: 7px 2px 2px; border-top: 1px solid var(--line); margin-top: 6px; }
+    #moreTools.open { display: flex; }
+    #moreTools button { min-width: 58px; }
+    #settingsFileActions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+    #settingsFileList .fileItem { width: 100%; }
+    #fontFileSelect { flex: 1; min-width: 0; max-width: 100%; min-height: 34px; padding: 4px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); }
+    #fallbackFolder { display: none; }
+    @media (max-width: 620px) {
+      #statusbar { min-height: 25px; }
+      #settingsPanel { inset: 6px 6px calc(64px + env(safe-area-inset-bottom)); }
+    }
+  </style>
+</head>
+<body>
+  <section id="settingsPanel" hidden aria-label="Editor settings">
+    <div class="settingsHeading"><strong>Editor Settings</strong><button id="closeSettingsButton" type="button">Close</button></div>
+    <p class="settingsIntro">Edits auto-save shortly after typing stops. Save new files once to name them.</p>
+    <div id="settingsTabs" role="tablist" aria-label="Settings pages">
+      <button id="filesTabButton" type="button" role="tab" aria-selected="true" aria-controls="filesTabPage">Files</button>
+      <button id="settingsTabButton" type="button" role="tab" aria-selected="false" aria-controls="settingsTabPage">Settings</button>
+    </div>
+    <div id="filesTabPage" class="settingsTabPage" role="tabpanel" aria-labelledby="filesTabButton">
+    <div class="settingSectionTitle">Workspace & Files</div>
+    <div id="settingsFileActions">
+      <button id="folderButton" class="primary" type="button">Open folder</button>
+      <button id="restoreButton" type="button" hidden>Restore last folder</button>
+      <button id="refreshButton" type="button" disabled>Refresh</button>
+      <button id="newButton" type="button" disabled>New</button>
+      <button id="saveButton" type="button" disabled>Save</button>
+      <button id="saveAsButton" type="button" disabled>Save as</button>
+    </div>
+    <div class="settingRow"><strong id="folderName">No folder open</strong><span id="fileCount"></span></div>
+    <div id="settingsFileList"><div class="empty">Open a folder to browse its files.</div></div>
+    </div>
+    <div id="settingsTabPage" class="settingsTabPage" role="tabpanel" aria-labelledby="settingsTabButton" hidden>
+    <div class="settingSectionTitle">Editing</div>
+    <label class="settingRow"><span>Date format</span><input id="dateFormatInput" type="text" value="_yyyy年MM月dd日_" autocomplete="off" spellcheck="false"></label>
+    <p class="settingsNote">Supported tokens: yyyy, MM, dd. Other characters are inserted literally.</p>
+    <label class="settingRow"><span>Indentation</span><select id="indentModeSelect"><option value="spaces">Soft tabs (spaces)</option><option value="true-tab">Hard tabs (Tab character)</option></select></label>
+    <label class="settingRow"><span>Indent width</span><input id="indentWidthInput" type="number" min="1" max="8" step="1" value="4"><span>spaces / columns</span></label>
+    <p class="settingsNote">Soft tabs insert spaces; hard tabs insert a Tab. Width also sets the display width of Tab characters.</p>
+    <div class="settingSectionTitle">Symbol Substitutions</div>
+    <label class="settingRow"><input id="symbolsEnabled" type="checkbox" checked><span>Enable substitutions</span></label>
+    <div id="symbolRuleSettings" class="settingRules"></div>
+    <div class="settingSectionTitle">Heading Syntax</div>
+    <label class="settingRow"><input id="headingSyntaxEnabled" type="checkbox" checked><span>Use custom hash headings</span></label>
+    <p class="settingsNote">Treat 1–4 leading # marks as headings, with no space required. Turn off to restore standard Markdown parsing.</p>
+    <label class="settingRow"><span>Heading marker color</span><input id="headingMarkerColor" type="text" value="Silver" placeholder="Silver or #C0C0C0" autocomplete="off" spellcheck="false"></label>
+    <div class="settingSectionTitle">Swipe Selection</div>
+    <label class="settingRow"><span>Step distance (1% of shorter screen side)</span><input id="selectionUnitDistance" type="number" min="0.1" step="any" value="10"></label>
+    <label class="settingRow"><span>Edge repeat interval (seconds)</span><input id="selectionRepeatInterval" type="number" min="0.01" step="0.01" value="0.5"></label>
+    <p class="settingsNote">Move one step per unit distance; selection repeats while held near a screen edge.</p>
+    <div class="settingSectionTitle">Cursor</div>
+    <label class="settingRow"><span>Step distance (1% of shorter screen side)</span><input id="cursorUnitDistance" type="number" min="0.1" step="any" value="10"></label>
+    <label class="settingRow"><span>Edge repeat interval (seconds)</span><input id="cursorRepeatInterval" type="number" min="0.01" step="0.01" value="0.5"></label>
+    <p class="settingsNote">Move the cursor without extending the selection. A tap moves to the end of the document.</p>
+    <div class="settingSectionTitle">Display</div>
+    <label class="settingRow"><input id="lineNumbersEnabled" type="checkbox"><span>Show line numbers</span></label>
+    <label class="settingRow"><span>Line height</span><input id="lineHeightInput" type="number" min="0.5" max="3" step="0.05" value="1.3"><span>em</span></label>
+    <div class="settingSectionTitle">font-style</div>
+    <div class="settingRow" role="group" aria-label="Font size mode">
+      <label><input type="radio" name="fontSizeMode" value="chars" checked><span class="fontExpression"><code>calc(100cqw/<i>x</i>)</code></span></label>
+      <input id="fontSizeCharsValue" class="fontValueInput" type="text" inputmode="decimal" value="22.2" autocomplete="off" spellcheck="false" aria-label="Characters per line value">
+    </div>
+    <div class="settingRow" role="group" aria-label="Font size in em">
+      <label><input type="radio" name="fontSizeMode" value="em"><code>em</code></label>
+      <input id="fontSizeEmValue" class="fontValueInput" type="text" inputmode="decimal" value="1.1" autocomplete="off" spellcheck="false" aria-label="Font size in em">
+    </div>
+    <p class="settingsNote">Select the active CSS font-size expression. Both values are saved independently.</p>
+    <label class="settingRow" for="fontFileSelect"><span>Local font</span><select id="fontFileSelect" disabled><option value="">System default</option></select></label>
+    <button id="refreshFontsButton" type="button" disabled>Refresh fonts</button>
+    <p class="settingsNote">Put font files in the workspace .app/fonts folder. TTF, OTF, WOFF and WOFF2 are supported. Web fonts are not loaded.</p>
+    <div class="settingSectionTitle">URL Folding</div>
+    <label class="settingRow"><input id="urlsEnabled" type="checkbox" checked><span>Enable URL folding</span></label>
+    <div class="settingRules"><label><input id="markdownUrlsEnabled" type="checkbox" checked> Markdown links [text](URL)</label><label><input id="angleUrlsEnabled" type="checkbox" checked> Angle-bracket links &lt;URL&gt;</label></div>
+    <p class="settingsNote">These options affect display only; source text is unchanged. Workspace settings are stored in .app/settings.json.</p>
+    </div>
+  </section>
+
+  <section id="debugPanel" aria-label="Debug information">
+    <div class="debugHeading"><strong>Debug</strong><button id="closeDebugButton" type="button" disabled>Waiting for startup</button></div>
+    <div id="debugState">Loading editor modules…</div>
+    <pre id="debugLog">[Startup] Page loaded; initializing.</pre>
+    <div class="debugActions">
+      <button id="copyDebugButton" class="primary" type="button">Copy</button>
+      <button id="selectDebugButton" type="button">Select</button>
+      <input id="debugLineCount" type="number" min="1" max="500" value="10" inputmode="numeric" aria-label="Number of lines to select">
+      <span class="settingsNote">lines</span>
+    </div>
+    <div class="settingsNote">If startup fails, copy the log for troubleshooting.</div>
+  </section>
+
+  <div id="workspace"><main><div id="editor"></div></main></div>
+
+  <section id="resumeBanner" hidden>
+    <span>Previous workspace</span>
+    <span id="resumeDescription"></span>
+    <button id="resumeNowButton" class="primary" type="button">Restore</button>
+  </section>
+
+  <nav id="bottomDock" aria-label="Editing tools">
+    <div id="toolRow">
+      <button id="dockSettingsButton" type="button"><span class="toolIcon">⋮</span><span class="toolLabel">Settings</span></button>
+      <button id="redoButton" type="button" aria-label="Redo; swipe up to repeat"><span class="toolIcon">↪</span><span class="toolLabel">Redo</span></button>
+      <button id="undoButton" type="button" aria-label="Undo; swipe up to repeat"><span class="toolIcon">↶</span><span class="toolLabel">Undo</span></button>
+      <button id="indentButton" type="button" aria-label="Swipe right to indent; swipe left to outdent"><span id="indentGlyph">↹</span><span class="toolLabel">Indent</span></button>
+      <button id="boldButton" type="button"><span class="toolIcon"><b>B</b></span><span class="toolLabel">Bold</span></button>
+      <button id="selectionButton" type="button" aria-label="Swipe to select; tap to select to document end"><span class="toolIcon">↔</span><span class="toolLabel">Select</span></button>
+      <button id="cursorButton" type="button" aria-label="Swipe to move cursor; tap to move to document end"><span class="toolIcon"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5.5 3.5 19 13l-6.5 1-3 6.5z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/></svg></span><span class="toolLabel">Cursor</span></button>
+      <button id="moveLineButton" type="button" aria-label="Tap to move line down; swipe up to move line up; long press to copy line down"><span class="toolIcon">↕</span><span class="toolLabel">Move line</span></button>
+      <button id="italicButton" type="button"><span class="toolIcon"><i>I</i></span><span class="toolLabel">Italic</span></button>
+    </div>
+    <div id="moreTools">
+      <button id="insertDateButton" type="button"><span class="toolIcon">▦</span><span class="toolLabel">Date</span></button>
+      <button id="headingButton" type="button"><span class="toolIcon">H</span><span class="toolLabel">Heading</span></button>
+      <button id="quoteButton" type="button"><span class="toolIcon">❞</span><span class="toolLabel">Quote</span></button>
+      <button id="listButton" type="button"><span class="toolIcon">☷</span><span class="toolLabel">List</span></button>
+      <button id="codeButton" type="button">`Code`</button>
+      <button id="linkButton" type="button">Link</button>
+      <button id="hrButton" type="button">Horizontal rule</button>
+      <button id="unorderedListButton" type="button">Bulleted list</button>
+      <button id="orderedListButton" type="button">Numbered list</button>
+      <button id="showBrowserBarButton" type="button">Hide browser bar</button>
+    </div>
+  </nav>
+  <div id="statusbar">
+    <span id="status" role="button" tabindex="0" aria-label="Open Debug">Loading editor…</span>
+    <span id="filename" role="button" tabindex="0" aria-label="Open file selection">No folder open</span>
+  </div>
+  <input id="fallbackFolder" type="file" webkitdirectory multiple>
+
+  <script>
+    // Use the visual viewport so the layout resizes with the Android keyboard.
+    (() => {
+      const viewport = window.visualViewport;
+      let frame = 0;
+      const updateViewportSize = () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          const height = viewport?.height ?? window.innerHeight;
+          const top = viewport?.offsetTop ?? 0;
+          document.documentElement.style.setProperty("--visual-viewport-height", `${height}px`);
+          document.documentElement.style.setProperty("--visual-viewport-top", `${top}px`);
+        });
+      };
+      updateViewportSize();
+      window.addEventListener("resize", updateViewportSize, { passive: true });
+      window.addEventListener("orientationchange", updateViewportSize, { passive: true });
+      if (viewport) {
+        viewport.addEventListener("resize", updateViewportSize, { passive: true });
+        viewport.addEventListener("scroll", updateViewportSize, { passive: true });
+      }
+    })();
+  </script>
+  <script>
+    (() => {
+      const panel = document.querySelector("#debugPanel");
+      const log = document.querySelector("#debugLog");
+      const state = document.querySelector("#debugState");
+      const close = document.querySelector("#closeDebugButton");
+      let ready = false;
+      let hadError = false;
+      const stamp = () => new Date().toLocaleTimeString();
+      window.editorDebug = {
+        log(message, isError = false) {
+          const line = `[${stamp()}] ${isError ? "[Error] " : ""}${String(message)}`;
+          log.textContent += `\n${line}`;
+          log.scrollTop = log.scrollHeight;
+          if (isError) {
+            hadError = true;
+            panel.hidden = false;
+            state.textContent = "An error occurred. The debug panel has opened.";
+            close.disabled = false;
+            close.textContent = "Close";
+          }
+        },
+        ready() {
+          ready = true;
+          this.log("Editor initialized");
+          close.disabled = false;
+          close.textContent = "Close";
+          if (hadError) {
+            state.textContent = "The editor initialized, but an error occurred. Check the log above.";
+            return;
+          }
+          state.textContent = "Initialization complete. This panel closes in 1 second. Reopen it by tapping the status bar.";
+          setTimeout(() => { if (ready && !hadError) panel.hidden = true; }, 1000);
+        },
+        fail(message) { this.log(message, true); }
+      };
+      const VERSION = "0.27";
+      const getEnvironmentInfo = () => ({
+        Version: VERSION,
+        UserAgent: navigator.userAgent,
+        Language: navigator.language,
+        Viewport: `${window.innerWidth}x${window.innerHeight}`
+      });
+      const getSelectedLogText = () => {
+        const selection = window.getSelection();
+        if (!selection || selection.isCollapsed) return null;
+        if (!log.contains(selection.anchorNode) || !log.contains(selection.focusNode)) return null;
+        return selection.toString();
+      };
+      const copyText = async text => {
+        const report = `=== ZD Editor diagnostics ===\n${JSON.stringify(getEnvironmentInfo(), null, 2)}\n\n=== Log ===\n${text}`;
+        try {
+          if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(report);
+          else throw new Error("Clipboard API unavailable");
+          state.textContent = "Diagnostics copied to clipboard.";
+        } catch {
+          const textarea = document.createElement("textarea");
+          textarea.value = report;
+          textarea.style.position = "fixed";
+          textarea.style.opacity = "0";
+          document.body.append(textarea);
+          textarea.select();
+          const copied = document.execCommand("copy");
+          textarea.remove();
+          state.textContent = copied ? "Diagnostics copied to clipboard." : "Copy failed. Long-press the selected text to copy it manually.";
+        }
+      };
+      document.querySelector("#copyDebugButton").addEventListener("click", () => {
+        copyText(getSelectedLogText() ?? log.textContent);
+      });
+      document.querySelector("#selectDebugButton").addEventListener("click", () => {
+        const count = Math.max(1, Math.min(500, Number.parseInt(document.querySelector("#debugLineCount").value, 10) || 10));
+        const content = log.textContent;
+        const lines = content.split("\n");
+        const selectedText = lines.slice(-count).join("\n");
+        const start = content.length - selectedText.length;
+        const node = log.firstChild;
+        if (!node) return;
+        const range = document.createRange();
+        range.setStart(node, Math.min(start, node.length));
+        range.setEnd(node, node.length);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        state.textContent = `Selected the last ${count} lines. Adjust the selection, then tap Copy.`;
+      });
+      const dock = document.querySelector("#bottomDock");
+      const updateDockHeight = () => {
+        document.documentElement.style.setProperty("--dock-height", `${dock.getBoundingClientRect().height}px`);
+      };
+      updateDockHeight();
+      if ("ResizeObserver" in window) new ResizeObserver(updateDockHeight).observe(dock);
+      window.addEventListener("resize", updateDockHeight, { passive: true });
+      close.addEventListener("click", () => { panel.hidden = true; });
+      document.addEventListener("pointerdown", event => {
+        if (!panel.hidden && !panel.contains(event.target) && !document.querySelector("#status").contains(event.target)) panel.hidden = true;
+      });
+      window.addEventListener("error", event => {
+        const message = event.message || (event.target instanceof HTMLScriptElement ? "A script or dependency failed to load" : "Unknown script error");
+        window.editorDebug.fail(message + (event.filename ? `\n${event.filename}:${event.lineno || 0}` : ""));
+      }, true);
+      window.addEventListener("unhandledrejection", event => {
+        const reason = event.reason;
+        window.editorDebug.fail(reason?.stack || reason?.message || String(reason));
+      });
+      setTimeout(() => {
+        if (!ready) window.editorDebug.fail("Startup timed out after 15 seconds. An external module may have failed to load or the network may be unavailable.");
+      }, 15000);
+      const statusTrigger = document.querySelector("#status");
+      const openDebug = () => { panel.hidden = false; };
+      statusTrigger.addEventListener("click", openDebug);
+      statusTrigger.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openDebug();
+        }
+      });
+    })();
+  </script>
+<script type="importmap">
+  {
+    "imports": {
+      "@codemirror/state": "https://esm.sh/@codemirror/state@6.7.6",
+      "@codemirror/view": "https://esm.sh/@codemirror/view@6?external=@codemirror/state,@codemirror/view,@codemirror/language,@codemirror/commands,@lezer/highlight",
+      "@codemirror/language": "https://esm.sh/@codemirror/language@6.11.3?external=@codemirror/state,@codemirror/view,@codemirror/language,@codemirror/commands,@lezer/highlight",
+      "@codemirror/commands": "https://esm.sh/@codemirror/commands@6?external=@codemirror/state,@codemirror/view,@codemirror/language,@codemirror/commands,@lezer/highlight",
+      "@lezer/highlight": "https://esm.sh/@lezer/highlight@1.2.1"
+    }
+  }
+</script>
+<script type="module">
+    const statusForImport = document.querySelector("#status");
+    window.editorDebug?.log("Loading CodeMirror and extensions");
+    let modules;
+    try {
+      const shared = "external=@codemirror/state,@codemirror/view,@codemirror/language,@codemirror/commands,@lezer/highlight";
+      modules = await Promise.all([
+        import(`https://esm.sh/codemirror@6.0.2?${shared}`),
+        import(`https://esm.sh/@codemirror/commands@6?${shared}`),
+        import(`https://esm.sh/@codemirror/view@6?${shared}`),
+        import(`https://esm.sh/@codemirror/lang-markdown@6.5.2?${shared}`),
+        import(`https://esm.sh/@codemirror/language@6.11.3?${shared}`),
+        import("https://esm.sh/@codemirror/state@6.7.6"),
+        import("https://esm.sh/@lezer/highlight@1.2.1")
+      ]);
+      window.editorDebug?.log("External modules loaded");
+    } catch (error) {
+      window.editorDebug?.fail(`Failed to load CodeMirror modules: ${error.stack || error.message || error}`);
+      if (statusForImport) {
+        statusForImport.textContent = `Failed to load CodeMirror modules: ${error.message || error}`;
+        statusForImport.classList.add("error");
+      }
+      throw error;
+    }
+    const [{ basicSetup }, { undo, redo, undoDepth, redoDepth, selectCharLeft, selectCharRight, selectLineUp, selectLineDown, selectDocEnd, cursorCharLeft, cursorCharRight, cursorLineUp, cursorLineDown, cursorDocEnd, moveLineUp, moveLineDown, copyLineDown }, { EditorView, Decoration, ViewPlugin, WidgetType },
+      { markdown }, { indentUnit }, { EditorState, StateEffect, Compartment }, { tags }] = modules;
+
+    // ==================== Configurable editor behavior ====================
+    // "pair" replaces a matching pair; "single" replaces one token.
+    // source is stored in the file; display is visual only.
+    const EDITOR_CONFIG = {
+      symbols: {
+        enabled: true,
+        rules: [
+          { id: "angle-brackets", label: "\\<  ⇄  ⟨ ⟩", type: "pair", enabled: true, sourceOpen: "\\<", sourceClose: ">", displayOpen: "⟨", displayClose: "⟩" },
+          { id: "round-brackets", label: "\\[  ⇄  ⟮ ⟯", type: "pair", enabled: true, sourceOpen: "\\[", sourceClose: "]", displayOpen: "⟮", displayClose: "⟯" },
+          { id: "asterisk", label: "\\*  →  ∗", type: "single", enabled: true, source: "\\*", display: "∗" }
+        ]
+      },
+      urls: {
+        enabled: true,
+        markdownEnabled: true,
+        angleEnabled: true,
+        markdownLinkMax: 5,
+        angleLinkMax: 10,
+        ellipsis: "…",
+        revealWhenCursorInside: true
+      },
+      font: {
+        family: 'ui-monospace, "SFMono-Regular", Consolas, monospace',
+        localFamily: "WorkspaceLocalFont",
+        selectedFile: ""
+      },
+      tab: {
+        mode: "spaces",
+        spaces: 4,
+        width: 2.5
+      },
+      highlighting: {
+        headingMarkerColor: "Silver"
+      },
+      heading: { customSyntax: true },
+      display: { lineNumbers: false, lineHeight: 1.3 },
+      selection: { unitDistance: 10, repeatInterval: 0.5 },
+      cursor: { unitDistance: 10, repeatInterval: 0.5 }
+    };
+
+    const DEFAULT_SETTINGS = {
+      symbolsEnabled: true,
+      symbols: Object.fromEntries(EDITOR_CONFIG.symbols.rules.map(rule => [rule.id, true])),
+      urlsEnabled: true,
+      markdownUrlsEnabled: true,
+      angleUrlsEnabled: true,
+      headingMarkerColor: "Silver",
+      fontFileName: "",
+      fontSizeMode: "chars",
+      fontSizeValues: { em: 1.1, chars: 22.2 },
+      dateFormat: "_yyyy年MM月dd日_",
+      lineNumbers: false,
+      lineHeight: 1.3,
+      selectionUnitDistance: 10,
+      selectionRepeatInterval: 0.5,
+      cursorUnitDistance: 10,
+      cursorRepeatInterval: 0.5,
+      indentMode: "spaces",
+      indentWidth: 4,
+      headingSyntaxEnabled: true,
+    };
+    let customSettings = {};
+    const SETTINGS_STORAGE_KEY = "lightweight-markdown-editor-settings-v2";
+    try { customSettings = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) || "{}"); } catch { customSettings = {}; }
+    delete customSettings.fontFamily;
+    delete customSettings.fontCssUrl;
+    delete customSettings.language;
+
+    function applySettings(custom = {}) {
+      const merged = { ...DEFAULT_SETTINGS, ...custom };
+      EDITOR_CONFIG.symbols.enabled = merged.symbolsEnabled;
+      for (const rule of EDITOR_CONFIG.symbols.rules) rule.enabled = merged.symbols?.[rule.id] ?? DEFAULT_SETTINGS.symbols[rule.id];
+      EDITOR_CONFIG.urls.enabled = merged.urlsEnabled;
+      EDITOR_CONFIG.urls.markdownEnabled = merged.markdownUrlsEnabled;
+      EDITOR_CONFIG.urls.angleEnabled = merged.angleUrlsEnabled;
+      EDITOR_CONFIG.highlighting.headingMarkerColor = merged.headingMarkerColor;
+      EDITOR_CONFIG.tab.mode = merged.indentMode === "true-tab" ? "true-tab" : "spaces";
+      EDITOR_CONFIG.tab.spaces = Number(merged.indentWidth) >= 1 ? Math.min(8, Math.floor(Number(merged.indentWidth))) : 4;
+      EDITOR_CONFIG.tab.width = EDITOR_CONFIG.tab.spaces;
+      EDITOR_CONFIG.heading.customSyntax = merged.headingSyntaxEnabled !== false;
+      EDITOR_CONFIG.font.selectedFile = merged.fontFileName || "";
+      EDITOR_CONFIG.font.sizeMode = merged.fontSizeMode;
+      EDITOR_CONFIG.font.sizeValues = { ...DEFAULT_SETTINGS.fontSizeValues, ...merged.fontSizeValues };
+      if (merged.fontSizeValues?.em == null && merged.fontSizeMode === "em") EDITOR_CONFIG.font.sizeValues.em = 1.1;
+      EDITOR_CONFIG.display.lineNumbers = merged.lineNumbers;
+      EDITOR_CONFIG.display.lineHeight = Number(merged.lineHeight) > 0 ? Math.min(3, Math.max(0.5, Number(merged.lineHeight))) : DEFAULT_SETTINGS.lineHeight;
+      EDITOR_CONFIG.selection.unitDistance = Number(merged.selectionUnitDistance) > 0 ? Number(merged.selectionUnitDistance) : DEFAULT_SETTINGS.selectionUnitDistance;
+      EDITOR_CONFIG.selection.repeatInterval = Number(merged.selectionRepeatInterval) > 0 ? Number(merged.selectionRepeatInterval) : DEFAULT_SETTINGS.selectionRepeatInterval;
+      EDITOR_CONFIG.cursor.unitDistance = Number(merged.cursorUnitDistance) > 0 ? Number(merged.cursorUnitDistance) : DEFAULT_SETTINGS.cursorUnitDistance;
+      EDITOR_CONFIG.cursor.repeatInterval = Number(merged.cursorRepeatInterval) > 0 ? Number(merged.cursorRepeatInterval) : DEFAULT_SETTINGS.cursorRepeatInterval;
+    }
+
+
+    function saveSymbolSettings() { saveSettings(); }
+    function saveSettings() {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(customSettings));
+      saveSettingsToWorkspace().catch(error => updateStatus(`Failed to save settings: ${error.message}`, true));
+    }
+    applySettings(customSettings);
+
+
+    function resolveHighlightColor(rawColor) {
+      const value = rawColor.trim();
+      const shortHex = /^#([0-9a-f]{3})$/i.exec(value);
+      // Keep #RGB as entered; expand it only when applying the color.
+      if (shortHex) return "#" + [...shortHex[1]].map(char => char + char).join("");
+      return value;
+    }
+
+    function applyHeadingMarkerColor() {
+      document.documentElement.style.setProperty(
+        "--custom-heading-marker-color",
+        resolveHighlightColor(EDITOR_CONFIG.highlighting.headingMarkerColor)
+      );
+    }
+
+    function renderSymbolSettings() {
+      const master = document.querySelector("#symbolsEnabled");
+      const container = document.querySelector("#symbolRuleSettings");
+      master.checked = EDITOR_CONFIG.symbols.enabled;
+      container.replaceChildren();
+      for (const rule of EDITOR_CONFIG.symbols.rules) {
+        const label = document.createElement("label");
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.dataset.ruleId = rule.id;
+        input.checked = rule.enabled;
+        input.disabled = !EDITOR_CONFIG.symbols.enabled;
+        input.addEventListener("change", () => {
+          rule.enabled = input.checked;
+          customSettings.symbols ??= {};
+          customSettings.symbols[rule.id] = rule.enabled;
+          saveSymbolSettings();
+          refreshVisualFormatting();
+        });
+        label.append(input, document.createTextNode(rule.label));
+        container.append(label);
+      }
+      master.onchange = () => {
+        EDITOR_CONFIG.symbols.enabled = master.checked;
+        customSettings.symbolsEnabled = master.checked;
+        saveSymbolSettings();
+        renderSymbolSettings();
+        refreshVisualFormatting();
+      };
+      const urlControls = [
+        ["urlsEnabled", EDITOR_CONFIG.urls, "enabled"],
+        ["markdownUrlsEnabled", EDITOR_CONFIG.urls, "markdownEnabled"],
+        ["angleUrlsEnabled", EDITOR_CONFIG.urls, "angleEnabled"]
+      ];
+      for (const [id, target, key] of urlControls) {
+        const input = document.querySelector(`#${id}`);
+        input.checked = target[key];
+        input.onchange = () => {
+          target[key] = input.checked;
+          customSettings[id] = input.checked;
+          saveSymbolSettings();
+          refreshVisualFormatting();
+        };
+      }
+      const headingSyntaxInput = $("#headingSyntaxEnabled");
+      headingSyntaxInput.checked = EDITOR_CONFIG.heading.customSyntax;
+      headingSyntaxInput.onchange = () => {
+        EDITOR_CONFIG.heading.customSyntax = headingSyntaxInput.checked;
+        customSettings.headingSyntaxEnabled = headingSyntaxInput.checked;
+        applyHeadingSyntax();
+        saveSettings();
+      };
+      const indentModeSelect = $("#indentModeSelect");
+      const indentWidthInput = $("#indentWidthInput");
+      indentModeSelect.value = EDITOR_CONFIG.tab.mode;
+      indentWidthInput.value = String(EDITOR_CONFIG.tab.spaces);
+      indentModeSelect.onchange = () => {
+        EDITOR_CONFIG.tab.mode = indentModeSelect.value === "true-tab" ? "true-tab" : "spaces";
+        customSettings.indentMode = EDITOR_CONFIG.tab.mode;
+        applyIndentSettings();
+        saveSettings();
+      };
+      indentWidthInput.onchange = () => {
+        const value = Number(indentWidthInput.value);
+        if (!Number.isInteger(value) || value < 1 || value > 8) {
+          indentWidthInput.value = String(EDITOR_CONFIG.tab.spaces);
+          return;
+        }
+        EDITOR_CONFIG.tab.spaces = value;
+        EDITOR_CONFIG.tab.width = value;
+        customSettings.indentWidth = value;
+        applyIndentSettings();
+        saveSettings();
+      };
+      const colorInput = $("#headingMarkerColor");
+      colorInput.value = EDITOR_CONFIG.highlighting.headingMarkerColor;
+      colorInput.onchange = () => {
+        const rawColor = colorInput.value.trim();
+        const validSyntax = /^(#[0-9a-f]{3}|#[0-9a-f]{6})$/i.test(rawColor);
+        if (!validSyntax && !CSS.supports("color", rawColor)) {
+          colorInput.setCustomValidity("Enter a CSS color name, #RGB or #RRGGBB.");
+          colorInput.reportValidity();
+          colorInput.value = EDITOR_CONFIG.highlighting.headingMarkerColor;
+          return;
+        }
+        colorInput.setCustomValidity("");
+        EDITOR_CONFIG.highlighting.headingMarkerColor = rawColor;
+        customSettings.headingMarkerColor = rawColor;
+        saveSymbolSettings();
+        applyHeadingMarkerColor();
+      };
+      const selectionUnitDistanceInput = $("#selectionUnitDistance");
+      selectionUnitDistanceInput.value = String(EDITOR_CONFIG.selection.unitDistance);
+      selectionUnitDistanceInput.onchange = () => {
+        const value = Number(selectionUnitDistanceInput.value);
+        if (!Number.isFinite(value) || value <= 0) {
+          selectionUnitDistanceInput.value = String(EDITOR_CONFIG.selection.unitDistance);
+          return;
+        }
+        EDITOR_CONFIG.selection.unitDistance = value;
+        customSettings.selectionUnitDistance = value;
+        saveSettings();
+      };
+      const selectionRepeatIntervalInput = $("#selectionRepeatInterval");
+      selectionRepeatIntervalInput.value = String(EDITOR_CONFIG.selection.repeatInterval);
+      selectionRepeatIntervalInput.onchange = () => {
+        const value = Number(selectionRepeatIntervalInput.value);
+        if (!Number.isFinite(value) || value <= 0) {
+          selectionRepeatIntervalInput.value = String(EDITOR_CONFIG.selection.repeatInterval);
+          return;
+        }
+        EDITOR_CONFIG.selection.repeatInterval = value;
+        customSettings.selectionRepeatInterval = value;
+        saveSettings();
+      };
+      for (const [id, key, configKey] of [
+        ["cursorUnitDistance", "cursorUnitDistance", "unitDistance"],
+        ["cursorRepeatInterval", "cursorRepeatInterval", "repeatInterval"]
+      ]) {
+        const input = $("#" + id);
+        input.value = String(EDITOR_CONFIG.cursor[configKey]);
+        input.onchange = () => {
+          const value = Number(input.value);
+          if (!Number.isFinite(value) || value <= 0) {
+            input.value = String(EDITOR_CONFIG.cursor[configKey]);
+            return;
+          }
+          EDITOR_CONFIG.cursor[configKey] = value;
+          customSettings[key] = value;
+          saveSettings();
+        };
+      }
+      const lineNumbersInput = $("#lineNumbersEnabled");
+      lineNumbersInput.checked = EDITOR_CONFIG.display.lineNumbers;
+      lineNumbersInput.onchange = () => {
+        EDITOR_CONFIG.display.lineNumbers = lineNumbersInput.checked;
+        customSettings.lineNumbers = lineNumbersInput.checked;
+        applyLineNumberVisibility();
+        saveSettings();
+      };
+      const lineHeightInput = $("#lineHeightInput");
+      lineHeightInput.value = String(EDITOR_CONFIG.display.lineHeight);
+      let lineHeightSaveTimer;
+      lineHeightInput.oninput = () => {
+        clearTimeout(lineHeightSaveTimer);
+        const value = Number(lineHeightInput.value);
+        if (Number.isFinite(value) && value >= 0.5 && value <= 3) {
+          EDITOR_CONFIG.display.lineHeight = value;
+          customSettings.lineHeight = value;
+          applyEditorAppearance();
+        }
+        lineHeightSaveTimer = setTimeout(saveSettings, 400);
+      };
+      lineHeightInput.onchange = () => {
+        clearTimeout(lineHeightSaveTimer);
+        const value = Number(lineHeightInput.value);
+        if (!Number.isFinite(value) || value < 0.5 || value > 3) {
+          lineHeightInput.value = String(EDITOR_CONFIG.display.lineHeight);
+          return;
+        }
+        EDITOR_CONFIG.display.lineHeight = value;
+        customSettings.lineHeight = value;
+        applyEditorAppearance();
+        saveSettings();
+      };
+      const dateFormatInput = $("#dateFormatInput");
+      dateFormatInput.value = customSettings.dateFormat ?? DEFAULT_SETTINGS.dateFormat;
+      dateFormatInput.onchange = () => {
+        const value = dateFormatInput.value.trim();
+        if (!value) {
+          dateFormatInput.value = DEFAULT_SETTINGS.dateFormat;
+          customSettings.dateFormat = DEFAULT_SETTINGS.dateFormat;
+        } else customSettings.dateFormat = value;
+        saveSettings();
+      };
+      const fontFileSelect = $("#fontFileSelect");
+      const refreshFontsButton = $("#refreshFontsButton");
+      const fontSizeCharsInput = $("#fontSizeCharsValue");
+      const fontSizeEmInput = $("#fontSizeEmValue");
+      const fontSizeInputs = { chars: fontSizeCharsInput, em: fontSizeEmInput };
+      const fontSizeModeInputs = [...document.querySelectorAll('input[name="fontSizeMode"]')];
+      const setFontSizeModeUI = () => {
+        fontSizeModeInputs.forEach(input => input.checked = input.value === EDITOR_CONFIG.font.sizeMode);
+        fontSizeCharsInput.value = String(EDITOR_CONFIG.font.sizeValues.chars);
+        fontSizeEmInput.value = String(EDITOR_CONFIG.font.sizeValues.em);
+      };
+      setFontSizeModeUI();
+      const saveFontSizeValue = mode => {
+        const input = fontSizeInputs[mode];
+        const rawValue = input.value.trim();
+        if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(rawValue) || !Number.isFinite(Number(rawValue)) || Number(rawValue) <= 0) {
+          input.setCustomValidity("Enter a number greater than 0. Decimals are allowed.");
+          input.reportValidity();
+          return false;
+        }
+        input.setCustomValidity("");
+        EDITOR_CONFIG.font.sizeValues[mode] = Number(rawValue);
+        customSettings.fontSizeValues = { ...(customSettings.fontSizeValues || {}), [mode]: Number(rawValue) };
+        applyEditorAppearance();
+        saveSettings();
+        return true;
+      };
+      for (const [mode, input] of Object.entries(fontSizeInputs)) {
+        let saveTimer;
+        input.oninput = () => {
+          clearTimeout(saveTimer);
+          const rawValue = input.value.trim();
+          if (/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(rawValue) && Number.isFinite(Number(rawValue)) && Number(rawValue) > 0) {
+            EDITOR_CONFIG.font.sizeValues[mode] = Number(rawValue);
+            customSettings.fontSizeValues = { ...(customSettings.fontSizeValues || {}), [mode]: Number(rawValue) };
+            applyEditorAppearance();
+          }
+          saveTimer = setTimeout(saveSettings, 400);
+        };
+        input.onchange = () => { clearTimeout(saveTimer); saveFontSizeValue(mode); };
+      }
+      fontSizeModeInputs.forEach(input => input.onchange = () => {
+        if (!input.checked) return;
+        EDITOR_CONFIG.font.sizeMode = input.value;
+        customSettings.fontSizeMode = input.value;
+        applyEditorAppearance();
+        saveSettings();
+      });
+      fontFileSelect.value = EDITOR_CONFIG.font.selectedFile;
+      fontFileSelect.onchange = async () => {
+        try {
+          await selectWorkspaceFont(fontFileSelect.value);
+        } catch (error) {
+          updateStatus(`Font loading failed: ${error.message}`, true);
+          fontFileSelect.value = EDITOR_CONFIG.font.selectedFile;
+        }
+      };
+      refreshFontsButton.onclick = async () => {
+        try {
+          await refreshFontList(true);
+          updateStatus("Font list refreshed");
+        } catch (error) {
+          updateStatus(`Failed to refresh fonts: ${error.message}`, true);
+        }
+      };
+    }
+
+    function applyIndentSettings() {
+      if (editorView) editorView.dispatch({ effects: indentCompartment.reconfigure(createIndentExtensions()) });
+      applyEditorAppearance();
+    }
+    function applyHeadingSyntax() {
+      if (editorView) {
+        editorView.dispatch({ effects: markdownCompartment.reconfigure(createMarkdownLanguage()) });
+        refreshVisualFormatting();
+      }
+    }
+
+    function applyEditorAppearance() {
+      const style = document.createElement("style");
+      style.id = "editor-user-font-style";
+      const font = EDITOR_CONFIG.font;
+      style.textContent = `
+        .cm-scroller, .cm-content { font-family: ${font.family}; }
+        .cm-editor { font-size: ${font.sizeMode === "chars" ? `calc(100cqw / ${font.sizeValues.chars})` : `${font.sizeValues.em}em`}; }
+        .cm-content, .cm-gutters { line-height: ${EDITOR_CONFIG.display.lineHeight}em; }
+        .cm-scroller { tab-size: ${EDITOR_CONFIG.tab.width}; }`;
+      document.head.querySelector("#editor-user-font-style")?.remove();
+      document.head.append(style);
+    }
+
+    function applyLineNumberVisibility() {
+      editorRoot?.classList.toggle("hide-gutters", !EDITOR_CONFIG.display.lineNumbers);
+    }
+
+    class FoldedTextWidget extends WidgetType {
+      constructor(text, fullText) { super(); this.text = text; this.fullText = fullText; }
+      toDOM() {
+        const span = document.createElement("span");
+        span.className = "cm-folded-url";
+        span.textContent = this.text;
+        span.title = this.fullText;
+        return span;
+      }
+      eq(other) { return other.text === this.text && other.fullText === this.fullText; }
+    }
+
+    function shortenUrl(url, limit) {
+      const visible = url.replace(/^https?:\/\//i, "").replace(/^www\./i, "");
+      const chars = [...visible];
+      return chars.length > limit ? `${chars.slice(0, Math.max(0, limit - 1)).join("")}${EDITOR_CONFIG.urls.ellipsis}` : visible;
+    }
+
+    function buildVisualDecorations(view) {
+      const text = view.state.doc.toString();
+      const cursorPositions = view.state.selection.ranges.map(range => range.head);
+      const decorations = [];
+      const lineIsActive = position => {
+        const line = view.state.doc.lineAt(position);
+        return cursorPositions.some(cursor => view.state.doc.lineAt(cursor).number === line.number);
+      };
+      const cursorInside = (from, to) => cursorPositions.some(position => position >= from && position <= to);
+
+      // Replace paired and standalone symbols; keep the active line in source form.
+      if (EDITOR_CONFIG.symbols.enabled) {
+        for (const rule of EDITOR_CONFIG.symbols.rules) {
+          if (!rule.enabled) continue;
+          if (rule.type === "pair") {
+            let searchFrom = 0;
+            while (searchFrom < text.length) {
+              const open = text.indexOf(rule.sourceOpen, searchFrom);
+              if (open < 0) break;
+              const contentStart = open + rule.sourceOpen.length;
+              const close = text.indexOf(rule.sourceClose, contentStart);
+              if (close < 0) break;
+              const closeEnd = close + rule.sourceClose.length;
+              if (!lineIsActive(open) && !lineIsActive(close)) {
+                decorations.push(Decoration.replace({ widget: new FoldedTextWidget(rule.displayOpen, rule.sourceOpen) }).range(open, contentStart));
+                decorations.push(Decoration.replace({ widget: new FoldedTextWidget(rule.displayClose, rule.sourceClose) }).range(close, closeEnd));
+              }
+              searchFrom = closeEnd;
+            }
+          } else if (rule.type === "single") {
+            let searchFrom = 0;
+            while (searchFrom < text.length) {
+              const from = text.indexOf(rule.source, searchFrom);
+              if (from < 0) break;
+              const to = from + rule.source.length;
+              if (!lineIsActive(from)) {
+                decorations.push(Decoration.replace({ widget: new FoldedTextWidget(rule.display, rule.source) }).range(from, to));
+              }
+              searchFrom = to;
+            }
+          }
+        }
+      }
+
+      // Fold only the URL in Markdown links; reveal it when the cursor enters the URL.
+      const addUrlDecoration = (url, from, to, limit) => {
+        if (EDITOR_CONFIG.urls.revealWhenCursorInside && cursorInside(from, to)) return;
+        const shortened = shortenUrl(url, limit);
+        if (shortened === url) return;
+        decorations.push(Decoration.replace({
+          widget: new FoldedTextWidget(shortened, url),
+          inclusive: false
+        }).range(from, to));
+      };
+      const markdownLink = /\]\((https?:\/\/[^)\s]+)\)/gi;
+      if (EDITOR_CONFIG.urls.enabled && EDITOR_CONFIG.urls.markdownEnabled) for (const match of text.matchAll(markdownLink)) {
+        const url = match[1];
+        const from = match.index + 2;
+        addUrlDecoration(url, from, from + url.length, EDITOR_CONFIG.urls.markdownLinkMax);
+      }
+      const angleLink = /<(https?:\/\/[^>\s]+)>/gi;
+      if (EDITOR_CONFIG.urls.enabled && EDITOR_CONFIG.urls.angleEnabled) for (const match of text.matchAll(angleLink)) {
+        const url = match[1];
+        const from = match.index + 1;
+        addUrlDecoration(url, from, from + url.length, EDITOR_CONFIG.urls.angleLinkMax);
+      }
+
+      // Highlight heading markers only when custom hash syntax is enabled.
+      if (EDITOR_CONFIG.heading.customSyntax) {
+        for (let lineNumber = 1; lineNumber <= view.state.doc.lines; lineNumber++) {
+          const line = view.state.doc.line(lineNumber);
+          const headingMark = /^(#{1,4})(?!#)/.exec(line.text);
+          if (headingMark) decorations.push(Decoration.mark({ class: "cm-custom-heading-mark" }).range(line.from, line.from + headingMark[1].length));
+        }
+      }
+
+      return Decoration.set(decorations, true);
+    }
+
+    const refreshFormattingEffect = StateEffect.define();
+    const visualFormatting = ViewPlugin.fromClass(class {
+      constructor(view) { this.decorations = buildVisualDecorations(view); }
+      update(update) {
+        if (update.docChanged || update.selectionSet || update.viewportChanged || update.transactions.some(tr => tr.effects.some(effect => effect.is(refreshFormattingEffect)))) {
+          this.decorations = buildVisualDecorations(update.view);
+        }
+      }
+    }, { decorations: value => value.decorations });
+
+    function refreshVisualFormatting() {
+      if (editorView) editorView.dispatch({ effects: refreshFormattingEffect.of(null) });
+    }
+
+    function getIndentUnit() {
+      return EDITOR_CONFIG.tab.mode === "true-tab" ? "\t" : " ".repeat(Math.max(1, Math.floor(EDITOR_CONFIG.tab.spaces)));
+    }
+
+    applyEditorAppearance();
+    applyHeadingMarkerColor();
+
+    // Custom Markdown syntax for four heading levels.
+    const customMarkdownExtension = {
+      remove: ["ATXHeading"],
+      defineNodes: [
+        { name: "CustomHeading1", block: true, style: tags.heading1 },
+        { name: "CustomHeading2", block: true, style: tags.heading2 },
+        { name: "CustomHeading3", block: true, style: tags.heading3 },
+        { name: "CustomHeading4", block: true, style: tags.heading4 },
+        { name: "CustomHeadingMark", style: tags.punctuation }
+      ],
+      parseBlock: [{
+        name: "CustomHashHeading",
+        before: "HTMLBlock",
+        parse(context, line) {
+          const source = line.text.slice(line.pos);
+          const match = /^(#{1,4})(?!#)/.exec(source);
+          if (!match) return false;
+          const headingLevel = 5 - match[1].length;
+          const from = context.lineStart + line.pos;
+          const contentFrom = from + match[1].length;
+          const content = source.slice(match[1].length);
+          const children = [
+            context.elt("CustomHeadingMark", from, contentFrom),
+            ...context.parser.parseInline(content, contentFrom)
+          ];
+          const to = from + source.length;
+          context.addElement(context.elt(`CustomHeading${headingLevel}`, from, to, children));
+          context.nextLine();
+          return true;
+        }
+      }]
+    };
+    const markdownCompartment = new Compartment();
+    const indentCompartment = new Compartment();
+    function createMarkdownLanguage() {
+      return markdown({ extensions: EDITOR_CONFIG.heading.customSyntax ? [customMarkdownExtension] : [] });
+    }
+    function createIndentExtensions() {
+      return [indentUnit.of(getIndentUnit()), EditorState.tabSize.of(Math.max(1, Math.ceil(EDITOR_CONFIG.tab.width)))];
+    }
+    const markdownLanguage = createMarkdownLanguage();
+    const initialDocument = `# ZD Editor / zde
+
+A compact Markdown editor designed for Android Chrome.
+
+## Getting started
+
+1. Open a workspace folder from Settings.
+2. Select a file or create a new one.
+3. Changes to existing files are saved automatically. Save new files once to give them a name.
+
+## Editing
+
+- Supports .zd, .md, .markdown and .txt files.
+- Custom headings support # through ####, with no space required after the marker.
+- Configure indentation, symbols, heading syntax, fonts and URL folding in Settings.
+- Undo and redo support taps and vertical swipe gestures.
+
+## Files & permissions
+
+Chrome must grant access to the workspace folder. You can try restoring the previous workspace after restarting the browser; Chrome may ask you to grant access again.
+
+You can edit this guide or open one of your own files.
+`;
+
+    const $ = selector => document.querySelector(selector);
+
+    const editorRoot = $("#editor");
+    const filenameElement = $("#filename");
+    const statusElement = $("#status");
+    const fileListElement = $("#settingsFileList");
+    const folderNameElement = $("#folderName");
+    const fileCountElement = $("#fileCount");
+    const restoreButton = $("#restoreButton");
+    const fallbackFolder = $("#fallbackFolder");
+    const isDirectoryPickerAvailable = window.isSecureContext && typeof window.showDirectoryPicker === "function";
+
+    let directoryHandle = null;
+    let files = [];
+    let fontFiles = [];
+    let currentFontFace = null;
+    let currentFontUrl = null;
+    let currentFontFileName = "";
+    let currentFileHandle = null;
+    let currentPath = "";
+    let currentFilename = "Untitled.zd";
+    let dirty = false;
+    let editorView;
+    let replacingDocument = false;
+    let fallbackMode = false;
+    let autoSaveTimer = null;
+    let autoSavePromise = null;
+    let autoSaveError = false;
+    let currentFileVersion = null;
+    let externalCheckPromise = null;
+    let resumeBannerDismissed = false;
+    let statusSyncEnabled = false;
+    let pendingHistoryAction = null;
+    let historyGesture = null;
+
+    function updateStatus(message, isError = false, isNotice = false) {
+      statusElement.textContent = message;
+      statusElement.classList.toggle("error", isError);
+      statusElement.classList.toggle("notice", !isError && isNotice);
+      if (isError) window.editorDebug?.fail(message);
+    }
+    function recordEvent(message, tone = "normal") {
+      window.editorDebug?.log(message);
+      if (statusSyncEnabled) updateStatus(message, false, tone === "notice");
+    }
+    function formatHistoryText(value) {
+      const text = String(value).replaceAll("\\", "\\\\").replaceAll("\n", "↵").replaceAll("\r", "").replaceAll("\t", "⇥");
+      return text.length > 120 ? `${text.slice(0, 117)}…` : text;
+    }
+    function recordHistoryTransaction(update) {
+      const action = pendingHistoryAction;
+      if (!action || !update.docChanged) return;
+      const changes = [];
+      update.changes.iterChanges((fromA, toA, fromB, toB) => {
+        const deleted = update.startState.doc.sliceString(fromA, toA);
+        const inserted = update.state.doc.sliceString(fromB, toB);
+        const line = inserted
+          ? update.state.doc.lineAt(fromB).number
+          : update.startState.doc.lineAt(fromA).number;
+        if (deleted && inserted) {
+          changes.push(`Inserted "${formatHistoryText(inserted)}" and deleted "${formatHistoryText(deleted)}" at line ${line}`);
+        } else if (inserted) {
+          changes.push(`Inserted "${formatHistoryText(inserted)}" at line ${line}`);
+        } else if (deleted) {
+          changes.push(`Deleted "${formatHistoryText(deleted)}" at line ${line}`);
+        }
+      });
+      if (changes.length) recordEvent(`${action.label}${action.index}:${changes.join("；")}`);
+      pendingHistoryAction = null;
+    }
+    function updateHistoryButtons() {
+      if (!editorView) return;
+      $("#undoButton").disabled = undoDepth(editorView.state) === 0;
+      $("#redoButton").disabled = redoDepth(editorView.state) === 0;
+    }
+    function performHistoryStep(action, index) {
+      if (!editorView) return false;
+      pendingHistoryAction = { label: action === "undo" ? "Undo" : "Redo", index };
+      const pending = pendingHistoryAction;
+      const changed = action === "undo" ? undo(editorView) : redo(editorView);
+      if (pendingHistoryAction === pending) pendingHistoryAction = null;
+      return changed;
+    }
+    function installHistoryGesture(button, primaryAction) {
+      button.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || historyGesture) return;
+        const threshold = Math.min(window.innerWidth, window.innerHeight) / 15;
+        historyGesture = {
+          button, pointerId: event.pointerId, startY: event.clientY,
+          threshold, level: 0, used: false, primaryAction
+        };
+        button.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      });
+      button.addEventListener("pointermove", event => {
+        const gesture = historyGesture;
+        if (!gesture || gesture.button !== button || gesture.pointerId !== event.pointerId) return;
+        const delta = gesture.startY - event.clientY;
+        const target = Math.trunc(Math.abs(delta) / gesture.threshold) * Math.sign(delta);
+        if (target === gesture.level) return;
+        gesture.used = true;
+        while (gesture.level !== target) {
+          let action, index, nextLevel;
+          if (gesture.level >= 0 && target > gesture.level) {
+            action = gesture.primaryAction;
+            index = gesture.level + 1;
+            nextLevel = gesture.level + 1;
+          } else if (gesture.level > 0 && target < gesture.level) {
+            action = gesture.primaryAction === "undo" ? "redo" : "undo";
+            index = gesture.level;
+            nextLevel = gesture.level - 1;
+          } else if (gesture.level <= 0 && target < gesture.level) {
+            action = gesture.primaryAction === "undo" ? "redo" : "undo";
+            index = Math.abs(gesture.level) + 1;
+            nextLevel = gesture.level - 1;
+          } else {
+            action = gesture.primaryAction;
+            index = Math.abs(gesture.level);
+            nextLevel = gesture.level + 1;
+          }
+          if (!performHistoryStep(action, index)) break;
+          gesture.level = nextLevel;
+        }
+        event.preventDefault();
+      });
+      const finish = event => {
+        const gesture = historyGesture;
+        if (!gesture || gesture.button !== button || gesture.pointerId !== event.pointerId) return;
+        historyGesture = null;
+        if (!gesture.used) performHistoryStep(gesture.primaryAction, 1);
+        event.preventDefault();
+      };
+      button.addEventListener("pointerup", finish);
+      button.addEventListener("click", event => {
+        if (event.detail === 0) performHistoryStep(primaryAction, 1);
+      });
+      button.addEventListener("pointercancel", event => {
+        if (historyGesture?.button === button && historyGesture.pointerId === event.pointerId) historyGesture = null;
+      });
+      button.addEventListener("lostpointercapture", event => {
+        if (historyGesture?.button === button && historyGesture.pointerId === event.pointerId) historyGesture = null;
+      });
+    }
+    const gestureModes = {
+      selection: {
+        commands: { left: selectCharLeft, right: selectCharRight, up: selectLineUp, down: selectLineDown },
+        config: EDITOR_CONFIG.selection,
+        label: "Selection",
+        tapCommand: selectDocEnd,
+        tapDescription: "from cursor to document end"
+      },
+      cursor: {
+        commands: { left: cursorCharLeft, right: cursorCharRight, up: cursorLineUp, down: cursorLineDown },
+        config: EDITOR_CONFIG.cursor,
+        label: "Cursor",
+        tapCommand: cursorDocEnd,
+        tapDescription: "cursor to document end"
+      }
+    };
+    const gestureDirectionLabels = { left: "left", right: "right", up: "up", down: "down" };
+    let activeGesture = null;
+
+    function getGestureUnitDistance(mode) {
+      return Math.min(window.innerWidth, window.innerHeight) * 0.01 * gestureModes[mode].config.unitDistance;
+    }
+    function stopGestureRepeat(gesture) {
+      if (gesture.repeatTimer !== null) {
+        clearInterval(gesture.repeatTimer);
+        gesture.repeatTimer = null;
+      }
+    }
+    function runGestureStep(gesture, direction, source) {
+      if (!editorView) return false;
+      const mode = gestureModes[gesture.mode];
+      const changed = mode.commands[direction](editorView);
+      const selection = editorView.state.selection.main;
+      const line = editorView.state.doc.lineAt(selection.head);
+      const position = `${line.number}:${selection.head - line.from + 1}`;
+      recordEvent(`${mode.label} ${gestureDirectionLabels[direction]}${changed ? "" : " (at boundary)"} | ${source} | ${position}`);
+      if (gesture.mode === "cursor") gesture.didMove = true;
+      else gesture.didSelect = true;
+      return changed;
+    }
+    function startGestureRepeat(gesture) {
+      if (gesture.repeatTimer !== null) return;
+      gesture.repeatTimer = setInterval(() => {
+        if (activeGesture !== gesture || !gesture.edgeActive || gesture.backtrack >= gesture.unitDistance) return;
+        runGestureStep(gesture, gesture.edgeDirection, "edge repeat");
+      }, gestureModes[gesture.mode].config.repeatInterval * 1000);
+      gesture.repeatPaused = false;
+      recordEvent(`${gestureModes[gesture.mode].label} edge repeat | ${gestureDirectionLabels[gesture.edgeDirection]}`);
+    }
+    function finishGesture(event, reason) {
+      const gesture = activeGesture;
+      if (!gesture || (event && gesture.pointerId !== event.pointerId)) return;
+      stopGestureRepeat(gesture);
+      activeGesture = null;
+      recordEvent(`${gestureModes[gesture.mode].label} ended: ${reason}`);
+    }
+    function installSwipeGesture(button, mode) {
+      button.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || !event.isPrimary || activeGesture) return;
+        const unitDistance = getGestureUnitDistance(mode);
+        activeGesture = {
+          mode,
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          axis: null,
+          lastStepCoordinate: null,
+          unitDistance,
+          didSelect: false,
+          didMove: false,
+          edgeActive: false,
+          edgeDirection: null,
+          edgeOrigin: 0,
+          backtrack: 0,
+          reverseSteps: 0,
+          repeatPaused: false,
+          repeatTimer: null
+        };
+        button.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      });
+      button.addEventListener("pointermove", event => {
+        const gesture = activeGesture;
+        if (!gesture || gesture.mode !== mode || gesture.pointerId !== event.pointerId) return;
+        const dx = event.clientX - gesture.startX;
+        const dy = event.clientY - gesture.startY;
+        if (!gesture.axis) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < gesture.unitDistance * 0.25) return;
+          gesture.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+          gesture.lastStepCoordinate = gesture.axis === "x" ? gesture.startX : gesture.startY;
+        }
+        const coordinate = gesture.axis === "x" ? event.clientX : event.clientY;
+        const initialCoordinate = gesture.axis === "x" ? gesture.startX : gesture.startY;
+        const movement = coordinate - initialCoordinate;
+
+        if (gesture.edgeActive) {
+          gesture.backtrack = (gesture.edgeOrigin - coordinate) * (gesture.edgeDirection === "right" || gesture.edgeDirection === "down" ? 1 : -1);
+          const reverseTarget = gesture.backtrack >= gesture.unitDistance * 2
+            ? Math.floor((gesture.backtrack - gesture.unitDistance * 2) / gesture.unitDistance) + 1
+            : 0;
+          while (gesture.reverseSteps < reverseTarget) {
+            const reverseDirection = gesture.edgeDirection === "left" ? "right" : gesture.edgeDirection === "right" ? "left" : gesture.edgeDirection === "up" ? "down" : "up";
+            runGestureStep(gesture, reverseDirection, "reverse swipe");
+            gesture.reverseSteps++;
+          }
+          while (gesture.reverseSteps > reverseTarget) {
+            runGestureStep(gesture, gesture.edgeDirection, "reverse backtrack");
+            gesture.reverseSteps--;
+          }
+          if (gesture.backtrack < gesture.unitDistance) {
+            startGestureRepeat(gesture);
+          } else {
+            stopGestureRepeat(gesture);
+            if (gesture.backtrack < gesture.unitDistance * 2 && !gesture.repeatPaused) {
+              gesture.repeatPaused = true;
+              recordEvent(`${gestureModes[mode].label} edge repeat paused | continue swiping backward to reverse`);
+            }
+          }
+          event.preventDefault();
+          return;
+        }
+
+        const deltaFromLastStep = coordinate - gesture.lastStepCoordinate;
+        if (Math.abs(deltaFromLastStep) >= gesture.unitDistance) {
+          const sign = Math.sign(deltaFromLastStep);
+          const steps = Math.floor(Math.abs(deltaFromLastStep) / gesture.unitDistance);
+          const direction = gesture.axis === "x"
+            ? (sign < 0 ? "left" : "right")
+            : (sign < 0 ? "up" : "down");
+          for (let i = 0; i < steps; i++) runGestureStep(gesture, direction, "unit-distance swipe");
+          gesture.lastStepCoordinate += sign * steps * gesture.unitDistance;
+        }
+
+        const travelDirection = Math.sign(movement);
+        if (travelDirection && Math.abs(movement) >= gesture.unitDistance) {
+          const direction = gesture.axis === "x"
+            ? (travelDirection < 0 ? "left" : "right")
+            : (travelDirection < 0 ? "up" : "down");
+          const edgeDistance = direction === "left" ? event.clientX
+            : direction === "right" ? window.innerWidth - event.clientX
+            : direction === "up" ? event.clientY
+            : window.innerHeight - event.clientY;
+          if (edgeDistance < gesture.unitDistance * 1.5) {
+            gesture.edgeActive = true;
+            gesture.edgeDirection = direction;
+            gesture.edgeOrigin = coordinate;
+            gesture.backtrack = 0;
+            gesture.reverseSteps = 0;
+            startGestureRepeat(gesture);
+          }
+        }
+        event.preventDefault();
+      });
+      button.addEventListener("pointerup", event => {
+        const gesture = activeGesture;
+        if (!gesture || gesture.mode !== mode || gesture.pointerId !== event.pointerId) return;
+        stopGestureRepeat(gesture);
+        activeGesture = null;
+        const didMove = mode === "selection" ? gesture.didSelect : gesture.didMove;
+        if (!didMove) {
+          gestureModes[mode].tapCommand({ state: editorView.state, dispatch: transaction => editorView.dispatch(transaction) });
+          recordEvent(`${gestureModes[mode].label}: ${gestureModes[mode].tapDescription}`);
+        }
+        recordEvent(`${gestureModes[mode].label} ended: pointerup`);
+        event.preventDefault();
+      });
+      button.addEventListener("pointercancel", event => finishGesture(event, "pointercancel"));
+      button.addEventListener("lostpointercapture", event => finishGesture(event, "lostpointercapture"));
+      button.addEventListener("click", event => {
+        if (event.detail === 0 && !activeGesture) {
+          gestureModes[mode].tapCommand({ state: editorView.state, dispatch: transaction => editorView.dispatch(transaction) });
+          recordEvent(`${gestureModes[mode].label}: ${gestureModes[mode].tapDescription} (keyboard)`);
+        }
+      });
+    }
+
+    function installLineMoveButton(button) {
+      const longPressDelay = 500;
+      const movementTolerance = 10;
+      let gesture = null;
+
+      const runLineCommand = (command, label) => {
+        if (!editorView) return;
+        const changed = command({
+          state: editorView.state,
+          dispatch: transaction => editorView.dispatch(transaction)
+        });
+        recordEvent(`Move line: ${label}${changed ? "" : " (at boundary)"}`);
+      };
+
+      button.addEventListener("pointerdown", event => {
+        if (event.button !== 0 || !event.isPrimary || gesture) return;
+        gesture = {
+          pointerId: event.pointerId,
+          startX: event.clientX,
+          startY: event.clientY,
+          longPressed: false,
+          swiped: false,
+          timer: setTimeout(() => {
+            if (!gesture || gesture.pointerId !== event.pointerId || gesture.swiped) return;
+            gesture.longPressed = true;
+            runLineCommand(copyLineDown, "copy down");
+          }, longPressDelay)
+        };
+        button.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      });
+
+      button.addEventListener("pointermove", event => {
+        if (!gesture || gesture.pointerId !== event.pointerId) return;
+        const dx = event.clientX - gesture.startX;
+        const dy = event.clientY - gesture.startY;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) > movementTolerance) {
+          clearTimeout(gesture.timer);
+        }
+        if (!gesture.longPressed && !gesture.swiped && dy <= -movementTolerance && Math.abs(dy) > Math.abs(dx)) {
+          gesture.swiped = true;
+          runLineCommand(moveLineUp, "move up");
+        }
+        event.preventDefault();
+      });
+
+      const finish = event => {
+        if (!gesture || gesture.pointerId !== event.pointerId) return;
+        clearTimeout(gesture.timer);
+        const completed = gesture;
+        gesture = null;
+        if (!completed.longPressed && !completed.swiped) {
+          runLineCommand(moveLineDown, "move down");
+        }
+        event.preventDefault();
+      };
+      button.addEventListener("pointerup", finish);
+      button.addEventListener("pointercancel", event => {
+        if (gesture?.pointerId === event.pointerId) {
+          clearTimeout(gesture.timer);
+          gesture = null;
+        }
+      });
+      button.addEventListener("lostpointercapture", event => {
+        if (gesture?.pointerId === event.pointerId) {
+          clearTimeout(gesture.timer);
+          gesture = null;
+        }
+      });
+      button.addEventListener("click", event => {
+        if (event.detail === 0 && !gesture) runLineCommand(moveLineDown, "move down (keyboard)");
+      });
+    }
+
+    function updateFilename() {
+      filenameElement.textContent = (currentPath || currentFilename || "Untitled.zd") + (dirty ? "  • Unsaved" : "");
+      updateResumeBanner();
+    }
+    function updateResumeBanner() {
+      const folder = directoryHandle?.name || "No folder open";
+      const file = currentPath || currentFilename || "No file selected";
+      const hasSession = !!directoryHandle;
+      $("#resumeBanner").hidden = !hasSession || resumeBannerDismissed;
+      $("#resumeDescription").textContent = `${folder} / ${file}`;
+    }
+    function setDirty(value) {
+      dirty = value;
+      updateFilename();
+      if (dirty) {
+        if (currentFileHandle && !fallbackMode) {
+          updateStatus("Changes pending; waiting to auto-save…");
+          clearTimeout(autoSaveTimer);
+          autoSaveTimer = setTimeout(() => flushAutoSave(), 500);
+        } else if (fallbackMode) updateStatus("Modified; this browser can only save by download");
+        else updateStatus("Modified; name the file to save it");
+      } else {
+        autoSaveError = false;
+        updateStatus("Saved");
+      }
+    }
+    async function flushAutoSave() {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
+      if (!dirty || !currentFileHandle || fallbackMode) return !dirty;
+      if (autoSavePromise) {
+        await autoSavePromise;
+        return dirty ? flushAutoSave() : true;
+      }
+      const handle = currentFileHandle;
+      const text = getDocumentText();
+      autoSavePromise = (async () => {
+        try {
+          const savedFile = await writeHandle(handle, text);
+          if (currentFileHandle === handle) currentFileVersion = getFileVersion(savedFile);
+          if (currentFileHandle === handle && getDocumentText() === text) {
+            setDirty(false);
+            recordEvent("Auto-saved");
+          } else if (currentFileHandle === handle) {
+            clearTimeout(autoSaveTimer);
+            autoSaveTimer = setTimeout(() => flushAutoSave(), 500);
+          }
+        } catch (error) {
+          autoSaveError = true;
+          updateStatus(`Auto-save failed: ${error.message}`, true);
+        } finally {
+          autoSavePromise = null;
+        }
+      })();
+      await autoSavePromise;
+      return !dirty && !autoSaveError;
+    }
+    function getDocumentText() { return editorView.state.doc.toString(); }
+    function getFileVersion(file) {
+      return { lastModified: file.lastModified, size: file.size };
+    }
+    function sameFileVersion(a, b) {
+      return !!a && !!b && a.lastModified === b.lastModified && a.size === b.size;
+    }
+    function replaceEditorDocument(text) {
+      // Create a fresh EditorState on file switches and external reloads to reset undo history.
+      pendingHistoryAction = null;
+      historyGesture = null;
+      editorView.setState(EditorState.create({ doc: text, extensions: editorExtensions }));
+      updateHistoryButtons();
+    }
+    function setDocument(text, path, handle = null) {
+      replacingDocument = true;
+      replaceEditorDocument(text);
+      replacingDocument = false;
+      currentFileHandle = handle;
+      currentFileVersion = null;
+      currentPath = path || "";
+      currentFilename = path?.split("/").at(-1) || "Untitled.zd";
+      setDirty(false);
+      updateFileSelection();
+      persistWorkspace().catch(error => updateStatus(`Could not save workspace state: ${error.message}`, true));
+    }
+
+    async function checkExternalFileUpdate() {
+      if (document.visibilityState !== "visible" || !currentFileHandle || fallbackMode) return;
+      if (externalCheckPromise) return externalCheckPromise;
+      const handle = currentFileHandle;
+      externalCheckPromise = (async () => {
+        const file = await handle.getFile();
+        if (currentFileHandle !== handle) return;
+        const nextVersion = getFileVersion(file);
+        if (!currentFileVersion) {
+          currentFileVersion = nextVersion;
+          return;
+        }
+        if (sameFileVersion(currentFileVersion, nextVersion)) return;
+
+        const text = await file.text();
+        if (currentFileHandle !== handle) return;
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = null;
+        replacingDocument = true;
+        replaceEditorDocument(text);
+        replacingDocument = false;
+        currentFileVersion = nextVersion;
+        dirty = false;
+        autoSaveError = false;
+        updateFilename();
+        recordEvent("External changes detected; file reloaded", "notice");
+      })().catch(error => {
+        updateStatus(`Failed to check for file changes: ${error.message}`, true);
+      }).finally(() => {
+        externalCheckPromise = null;
+      });
+      return externalCheckPromise;
+    }
+
+    // IndexedDB persists the FileSystemDirectoryHandle across browser restarts.
+    const DB_NAME = "lightweight-markdown-editor";
+    const DB_STORE = "workspace";
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, 1);
+        request.onupgradeneeded = () => request.result.createObjectStore(DB_STORE);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+    async function dbGet(key) {
+      const db = await openDatabase();
+      return new Promise((resolve, reject) => {
+        const request = db.transaction(DB_STORE, "readonly").objectStore(DB_STORE).get(key);
+        request.onsuccess = () => { resolve(request.result); db.close(); };
+        request.onerror = () => { reject(request.error); db.close(); };
+      });
+    }
+    async function dbSet(key, value) {
+      const db = await openDatabase();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, "readwrite");
+        tx.objectStore(DB_STORE).put(value, key);
+        tx.oncomplete = () => { resolve(); db.close(); };
+        tx.onerror = () => { reject(tx.error); db.close(); };
+        tx.onabort = () => { reject(tx.error); db.close(); };
+      });
+    }
+    async function persistWorkspace() {
+      if (!directoryHandle || fallbackMode) return;
+      await dbSet("lastWorkspace", { directoryHandle, currentPath });
+      updateResumeBanner();
+    }
+
+    async function getSettingsFileHandle(create = true) {
+      if (!directoryHandle || fallbackMode) return null;
+      const appDirectory = await directoryHandle.getDirectoryHandle(".app", { create });
+      return appDirectory.getFileHandle("settings.json", { create });
+    }
+    const FONT_EXTENSIONS = /\.(ttf|otf|woff2?)$/i;
+
+    async function getFontsDirectory(create = true) {
+      if (!directoryHandle || fallbackMode) return null;
+      const appDirectory = await directoryHandle.getDirectoryHandle(".app", { create });
+      return appDirectory.getDirectoryHandle("fonts", { create });
+    }
+
+    async function unloadWorkspaceFont() {
+      if (currentFontFace) document.fonts.delete(currentFontFace);
+      if (currentFontUrl) URL.revokeObjectURL(currentFontUrl);
+      currentFontFace = null;
+      currentFontUrl = null;
+      currentFontFileName = "";
+      EDITOR_CONFIG.font.family = 'ui-monospace, "SFMono-Regular", Consolas, monospace';
+      applyEditorAppearance();
+    }
+
+    async function selectWorkspaceFont(fileName, options = {}) {
+      const { persist = true, forceReload = false } = options;
+      if (!fileName) {
+        await unloadWorkspaceFont();
+        EDITOR_CONFIG.font.selectedFile = "";
+        customSettings.fontFileName = "";
+        const select = $("#fontFileSelect");
+        if (select) select.value = "";
+        if (persist) saveSettings();
+        return;
+      }
+      const entry = fontFiles.find(item => item.name === fileName);
+      if (!entry) throw new Error(`Font file not found: ${fileName}`);
+      if (!forceReload && currentFontFace && currentFontFileName === fileName) {
+        const select = $("#fontFileSelect");
+        if (select) select.value = fileName;
+        return;
+      }
+
+      const file = await entry.handle.getFile();
+      const objectUrl = URL.createObjectURL(file);
+      const face = new FontFace(EDITOR_CONFIG.font.localFamily, `url("${objectUrl}")`);
+      try {
+        await face.load();
+        document.fonts.add(face);
+      } catch (error) {
+        URL.revokeObjectURL(objectUrl);
+        throw error;
+      }
+
+      const oldFace = currentFontFace;
+      const oldUrl = currentFontUrl;
+      currentFontFace = face;
+      currentFontUrl = objectUrl;
+      currentFontFileName = fileName;
+      EDITOR_CONFIG.font.selectedFile = fileName;
+      EDITOR_CONFIG.font.family = `"${EDITOR_CONFIG.font.localFamily}", ui-monospace, "SFMono-Regular", Consolas, monospace`;
+      applyEditorAppearance();
+      if (oldFace) document.fonts.delete(oldFace);
+      if (oldUrl) URL.revokeObjectURL(oldUrl);
+
+      const select = $("#fontFileSelect");
+      if (select) select.value = fileName;
+      customSettings.fontFileName = fileName;
+      if (persist) saveSettings();
+    }
+
+    async function refreshFontList(forceReload = false) {
+      const select = $("#fontFileSelect");
+      const refreshButton = $("#refreshFontsButton");
+      if (!directoryHandle || fallbackMode) {
+        fontFiles = [];
+        select.replaceChildren(new Option("Open a workspace folder first", ""));
+        select.disabled = true;
+        refreshButton.disabled = true;
+        await unloadWorkspaceFont();
+        return;
+      }
+
+      const fontsDirectory = await getFontsDirectory(true);
+      fontFiles = [];
+      for await (const [name, handle] of fontsDirectory.entries()) {
+        if (handle.kind === "file" && FONT_EXTENSIONS.test(name)) {
+          fontFiles.push({ name, handle });
+        }
+      }
+      fontFiles.sort((a, b) => a.name.localeCompare(b.name, "zh-CN", { numeric: true, sensitivity: "base" }));
+
+      select.replaceChildren(new Option("System default", ""));
+      for (const item of fontFiles) select.add(new Option(item.name, item.name));
+      select.disabled = false;
+      refreshButton.disabled = false;
+
+      const selected = EDITOR_CONFIG.font.selectedFile;
+      if (selected && fontFiles.some(item => item.name === selected)) {
+        await selectWorkspaceFont(selected, { persist: false, forceReload });
+      } else if (selected) {
+        await unloadWorkspaceFont();
+        EDITOR_CONFIG.font.selectedFile = "";
+        customSettings.fontFileName = "";
+        saveSettings();
+      } else {
+        select.value = "";
+      }
+    }
+    async function saveSettingsToWorkspace() {
+      if (!directoryHandle || fallbackMode) return;
+      const handle = await getSettingsFileHandle(true);
+      const writable = await handle.createWritable();
+      await writable.write(JSON.stringify({ custom: customSettings, defaults: DEFAULT_SETTINGS }, null, 2));
+      await writable.close();
+    }
+    async function loadSettingsFromWorkspace() {
+      if (!directoryHandle || fallbackMode) return;
+      customSettings = {};
+      let savedDefaults = {};
+      try {
+        const handle = await getSettingsFileHandle(false);
+        const file = await handle.getFile();
+        const data = JSON.parse(await file.text());
+        savedDefaults = data?.defaults && typeof data.defaults === "object" ? data.defaults : {};
+        customSettings = data?.custom && typeof data.custom === "object" ? data.custom : {};
+      } catch (error) {
+        if (error?.name !== "NotFoundError") throw error;
+      }
+      // Merge saved defaults, current defaults, then user overrides.
+      const currentDefaults = { ...savedDefaults, ...DEFAULT_SETTINGS };
+      delete customSettings.fontFamily;
+      delete customSettings.fontCssUrl;
+      delete customSettings.language;
+      applySettings({ ...currentDefaults, ...customSettings });
+      const dateFormatControl = $("#dateFormatInput");
+      if (dateFormatControl) dateFormatControl.value = customSettings.dateFormat ?? DEFAULT_SETTINGS.dateFormat;
+      const charsControl = $("#fontSizeCharsValue");
+      const emControl = $("#fontSizeEmValue");
+      if (charsControl) charsControl.value = String(EDITOR_CONFIG.font.sizeValues.chars);
+      if (emControl) emControl.value = String(EDITOR_CONFIG.font.sizeValues.em);
+      document.querySelectorAll('input[name="fontSizeMode"]').forEach(input => input.checked = input.value === EDITOR_CONFIG.font.sizeMode);
+      await saveSettingsToWorkspace();
+      applyEditorAppearance();
+      applyHeadingMarkerColor();
+      if (editorView) {
+        applyLineNumberVisibility();
+        applyIndentSettings();
+        applyHeadingSyntax();
+        refreshVisualFormatting();
+        renderSymbolSettings();
+      }
+    }
+
+    async function verifyPermission(handle, readWrite = true, request = false) {
+      if (!handle?.queryPermission) return true;
+      const options = readWrite ? { mode: "readwrite" } : {};
+      if (await handle.queryPermission(options) === "granted") return true;
+      return request && typeof handle.requestPermission === "function"
+        ? (await handle.requestPermission(options)) === "granted"
+        : false;
+    }
+
+    function isTextFile(name) { return /\.(md|markdown|mdown|mkd|zd|txt)$/i.test(name); }
+    async function walkDirectory(directory, prefix = "") {
+      const result = [];
+      for await (const [name, handle] of directory.entries()) {
+        const path = prefix ? `${prefix}/${name}` : name;
+        if (handle.kind === "file" && isTextFile(name)) result.push({ path, name, handle });
+        else if (handle.kind === "directory") result.push(...await walkDirectory(handle, path));
+      }
+      return result;
+    }
+    async function refreshFileList() {
+      if (!directoryHandle) return;
+      files = (await walkDirectory(directoryHandle)).sort((a, b) => a.path.localeCompare(b.path, "zh-CN", { numeric: true, sensitivity: "base" }));
+      await refreshFontList(false);
+      renderFileList();
+      folderNameElement.textContent = directoryHandle.name;
+      fileCountElement.textContent = `${files.length} files`;
+      $("#refreshButton").disabled = false;
+      $("#newButton").disabled = false;
+      $("#saveButton").disabled = false;
+      $("#saveAsButton").disabled = false;
+    }
+    function renderFileList() {
+      fileListElement.replaceChildren();
+      if (!files.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "No .md, .markdown, .zd or .txt files were found in this folder.";
+        fileListElement.append(empty);
+        return;
+      }
+      for (const file of files) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `fileItem${file.path === currentPath ? " active" : ""}`;
+        button.textContent = file.path;
+        button.title = file.path;
+        button.addEventListener("click", () => openWorkspaceFile(file));
+        fileListElement.append(button);
+      }
+    }
+    function updateFileSelection() {
+      for (const button of fileListElement.querySelectorAll(".fileItem")) {
+        button.classList.toggle("active", button.textContent === currentPath);
+      }
+    }
+
+    async function openWorkspaceFile(file) {
+      if (dirty && currentFileHandle && !fallbackMode) {
+        await flushAutoSave();
+        if (dirty) return updateStatus("Auto-save failed. Cannot switch files yet.", true);
+      } else if (dirty && !confirm("The current file has unsaved changes. Switch files anyway?")) return;
+      try {
+        const blob = file.handle ? await file.handle.getFile() : file.file;
+        setDocument(await blob.text(), file.path, file.handle || null);
+        if (file.handle) currentFileVersion = getFileVersion(blob);
+        recordEvent("File opened");
+      } catch (error) {
+        updateStatus(`Failed to open file: ${error.message}`, true);
+      }
+    }
+
+    async function openFolder() {
+      if (dirty && currentFileHandle && !fallbackMode) {
+        await flushAutoSave();
+        if (dirty) return updateStatus("Auto-save failed. Cannot switch folders yet.", true);
+      } else if (dirty && !confirm("The current file has unsaved changes. Switch folders anyway?")) return;
+      if (!isDirectoryPickerAvailable) {
+        fallbackFolder.click();
+        return;
+      }
+      try {
+        const handle = await window.showDirectoryPicker({ id: "markdown-workspace", mode: "readwrite" });
+        await unloadWorkspaceFont();
+        directoryHandle = handle;
+        EDITOR_CONFIG.font.selectedFile = "";
+        fallbackMode = false;
+        currentFileHandle = null;
+        currentPath = "";
+        files = [];
+        await dbSet("lastWorkspace", { directoryHandle, currentPath: "" });
+        resumeBannerDismissed = true;
+        await loadSettingsFromWorkspace();
+        await refreshFileList();
+        if (files.length) await openWorkspaceFile(files[0]);
+        else {
+          setDocument("", "");
+          updateStatus("Folder opened, but no text files were found.");
+        }
+      } catch (error) {
+        if (error?.name !== "AbortError") updateStatus(`Failed to open folder: ${error.message}`, true);
+      }
+    }
+
+    async function restoreLastWorkspace() {
+      try {
+        const saved = await dbGet("lastWorkspace");
+        if (!saved?.directoryHandle) {
+          restoreButton.hidden = true;
+          updateStatus("No workspace to restore.");
+          return;
+        }
+        await unloadWorkspaceFont();
+        directoryHandle = saved.directoryHandle;
+        EDITOR_CONFIG.font.selectedFile = "";
+        updateResumeBanner();
+        $("#resumeDescription").textContent = `${directoryHandle.name} / ${saved.currentPath || "No file selected"}`;
+        if (!await verifyPermission(directoryHandle, true, false)) {
+          restoreButton.hidden = false;
+          updateStatus("Previous folder found. Access must be granted again.", false, true);
+          return;
+        }
+        restoreButton.hidden = true;
+        fallbackMode = false;
+        await loadSettingsFromWorkspace();
+        await refreshFileList();
+        const lastPath = saved.currentPath || "";
+        const lastFile = files.find(file => file.path === lastPath) || files[0];
+        if (lastFile) await openWorkspaceFile(lastFile);
+        else {
+          setDocument("", "");
+          updateStatus("Workspace restored, but no editable text files were found.");
+        }
+        resumeBannerDismissed = true;
+        updateResumeBanner();
+        recordEvent("Previous folder and file restored", "notice");
+      } catch (error) {
+        restoreButton.hidden = false;
+        updateStatus(`Restore failed: ${error.message}`, true);
+      }
+    }
+
+    async function writeHandle(handle, text) {
+      if (!await verifyPermission(handle, true, false)) throw new Error("Write permission was not granted. Re-authorize the folder before saving.");
+      const writable = await handle.createWritable();
+      try {
+        await writable.write(text);
+        await writable.close();
+        return await handle.getFile();
+      } catch (error) {
+        if (typeof writable.abort === "function") await writable.abort();
+        throw error;
+      }
+    }
+    async function saveFile() {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
+      if (autoSavePromise) await autoSavePromise;
+      if (fallbackMode) return downloadTextFile();
+      if (!directoryHandle) return updateStatus("Open a folder first.", true);
+      try {
+        if (!currentFileHandle) {
+          const suggested = prompt("New file name (saved in the workspace root):", currentFilename || "Untitled.zd");
+          if (!suggested) return;
+          const name = suggested.trim().replaceAll("/", "／");
+          if (!name) return;
+          const finalName = /\.[a-z0-9]+$/i.test(name) ? name : `${name}.zd`;
+          currentFileHandle = await directoryHandle.getFileHandle(finalName, { create: true });
+          currentPath = finalName;
+          currentFilename = finalName;
+        }
+        const savedFile = await writeHandle(currentFileHandle, getDocumentText());
+        currentFileVersion = getFileVersion(savedFile);
+        setDirty(false);
+        await refreshFileList();
+        await persistWorkspace();
+        recordEvent("Saved to folder");
+      } catch (error) {
+        updateStatus(`Save failed: ${error.message}`, true);
+      }
+    }
+    async function saveAs() {
+      if (currentFileHandle && dirty && !fallbackMode) await flushAutoSave();
+      if (!directoryHandle || fallbackMode) return downloadTextFile();
+      const suggested = currentFilename || "Untitled.zd";
+      const input = prompt("Save as (saved in the workspace root):", suggested);
+      if (!input) return;
+      const name = input.trim().replaceAll("/", "／");
+      if (!name) return;
+      const finalName = /\.[a-z0-9]+$/i.test(name) ? name : `${name}.zd`;
+      try {
+        const handle = await directoryHandle.getFileHandle(finalName, { create: true });
+        const savedFile = await writeHandle(handle, getDocumentText());
+        currentFileHandle = handle;
+        currentFileVersion = getFileVersion(savedFile);
+        currentPath = finalName;
+        currentFilename = finalName;
+        setDirty(false);
+        await refreshFileList();
+        await persistWorkspace();
+        recordEvent("Saved as");
+      } catch (error) {
+        updateStatus(`Save as failed: ${error.message}`, true);
+      }
+    }
+    function downloadTextFile() {
+      const blob = new Blob([getDocumentText()], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = currentFilename || "Untitled.zd";
+      document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setDirty(false);
+      recordEvent("File downloaded (direct write-back is not supported by this browser)");
+    }
+
+    async function newFile() {
+      if (dirty && currentFileHandle && !fallbackMode) {
+        await flushAutoSave();
+        if (dirty) return updateStatus("Auto-save failed. Cannot create a new file yet.", true);
+      } else if (dirty && !confirm("The current file has unsaved changes. Create a new file anyway?")) return;
+      currentFileHandle = null;
+      currentPath = "";
+      currentFilename = "Untitled.zd";
+      setDocument("", "");
+      editorView.focus();
+      updateStatus("New file; it will be saved in the current folder.");
+    }
+
+    // Without directory handles, import a read-only webkitdirectory snapshot and save by download.
+    fallbackFolder.addEventListener("change", async event => {
+      const selected = [...(event.target.files || [])];
+      event.target.value = "";
+      if (!selected.length) return;
+      if (dirty && !confirm("The current file has unsaved changes. Switch folders anyway?")) return;
+      fallbackMode = true;
+      directoryHandle = null;
+      files = selected.filter(file => isTextFile(file.name)).map(file => ({
+        path: file.webkitRelativePath || file.name,
+        name: file.name,
+        file
+      })).sort((a, b) => a.path.localeCompare(b.path, "zh-CN", { numeric: true }));
+      folderNameElement.textContent = selected[0].webkitRelativePath?.split("/")[0] || "Imported folder";
+      fileCountElement.textContent = `${files.length} files (read-only import)`;
+      $("#refreshButton").disabled = true;
+      $("#newButton").disabled = false;
+      $("#saveButton").disabled = false;
+      $("#saveAsButton").disabled = false;
+      renderFileList();
+      if (files.length) {
+        const file = files[0];
+        setDocument(await file.file.text(), file.path, null);
+        updateStatus("Folder imported. Saving downloads a copy; the source file cannot be overwritten.");
+      }
+    });
+
+    window.editorDebug?.log("Creating the CodeMirror editor");
+    const editorExtensions = [
+        basicSetup,
+        markdownCompartment.of(markdownLanguage),
+        visualFormatting,
+        indentCompartment.of(createIndentExtensions()),
+        EditorView.lineWrapping,
+        EditorView.updateListener.of(update => {
+          if (update.docChanged && !replacingDocument) setDirty(true);
+          recordHistoryTransaction(update);
+          updateHistoryButtons();
+        }),
+        EditorView.theme({
+          "&": { height: "100%", backgroundColor: "var(--page)", color: "var(--text)" },
+          ".cm-content": { caretColor: "var(--accent)" },
+          ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--accent)" },
+          ".cm-selectionBackground, ::selection": { backgroundColor: "rgba(70, 130, 220, .22)" }
+        })
+    ];
+    editorView = new EditorView({
+      parent: editorRoot,
+      state: EditorState.create({ doc: initialDocument, extensions: editorExtensions })
+    });
+    updateHistoryButtons();
+
+    statusSyncEnabled = true;
+    installSwipeGesture($("#selectionButton"), "selection");
+    installSwipeGesture($("#cursorButton"), "cursor");
+    installLineMoveButton($("#moveLineButton"));
+    recordEvent("Editor loaded successfully");
+    renderSymbolSettings();
+    applyLineNumberVisibility();
+    function selectSettingsTab(tab) {
+      const filesActive = tab === "files";
+      $("#filesTabPage").hidden = !filesActive;
+      $("#settingsTabPage").hidden = filesActive;
+      $("#filesTabButton").setAttribute("aria-selected", String(filesActive));
+      $("#settingsTabButton").setAttribute("aria-selected", String(!filesActive));
+    }
+    $("#filesTabButton").addEventListener("click", () => selectSettingsTab("files"));
+    $("#settingsTabButton").addEventListener("click", () => selectSettingsTab("settings"));
+    function openSettingsPage() {
+      $("#settingsPanel").hidden = false;
+      selectSettingsTab("settings");
+    }
+    $("#insertDateButton").addEventListener("click", () => {
+      if (!editorView) return;
+      const now = new Date();
+      const pad = value => String(value).padStart(2, "0");
+      const format = customSettings.dateFormat ?? DEFAULT_SETTINGS.dateFormat;
+      const dateText = format.replace(/yyyy|MM|dd/g, token => ({
+        yyyy: String(now.getFullYear()), MM: pad(now.getMonth() + 1), dd: pad(now.getDate())
+      })[token]);
+      const selection = editorView.state.selection.main;
+      editorView.dispatch({ changes: { from: selection.from, to: selection.to, insert: dateText }, selection: { anchor: selection.from + dateText.length }, scrollIntoView: true });
+      editorView.focus();
+    });
+    const filenameTrigger = $("#filename");
+    const openFileSelection = () => {
+      $("#settingsPanel").hidden = false;
+      selectSettingsTab("files");
+    };
+    filenameTrigger.addEventListener("click", openFileSelection);
+    filenameTrigger.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openFileSelection();
+      }
+    });
+    $("#closeSettingsButton").addEventListener("click", () => { $("#settingsPanel").hidden = true; });
+    document.addEventListener("pointerdown", event => {
+      const panel = $("#settingsPanel");
+      if (!panel.hidden && !panel.contains(event.target) && !$("#dockSettingsButton").contains(event.target)) panel.hidden = true;
+    });
+    $("#folderButton").addEventListener("click", openFolder);
+    async function restoreFromButton() {
+      try {
+        if (directoryHandle?.requestPermission) {
+          const permission = await directoryHandle.requestPermission({ mode: "readwrite" });
+          if (permission !== "granted") throw new Error("Folder access was not granted.");
+        }
+        await restoreLastWorkspace();
+      } catch (error) { updateStatus(`Restore failed: ${error.message}`, true); }
+    }
+    $("#restoreButton").addEventListener("click", restoreFromButton);
+    $("#resumeNowButton").addEventListener("click", restoreFromButton);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") checkExternalFileUpdate();
+    });
+    window.addEventListener("focus", checkExternalFileUpdate);
+    $("#refreshButton").addEventListener("click", async () => {
+      try { await refreshFileList(); updateStatus("File list refreshed"); }
+      catch (error) { updateStatus(`Refresh failed: ${error.message}`, true); }
+    });
+    $("#newButton").addEventListener("click", newFile);
+    $("#saveButton").addEventListener("click", saveFile);
+    $("#saveAsButton").addEventListener("click", saveAs);
+
+    function selectedLines() {
+      const ranges = editorView.state.selection.ranges;
+      const from = Math.min(...ranges.map(range => range.from));
+      const to = Math.max(...ranges.map(range => range.to));
+      const first = editorView.state.doc.lineAt(from).number;
+      const last = editorView.state.doc.lineAt(to).number;
+      return Array.from({ length: last - first + 1 }, (_, index) => editorView.state.doc.line(first + index));
+    }
+    function indentSelection(direction) {
+      const lines = selectedLines();
+      const changes = [];
+      const unit = getIndentUnit();
+      for (const line of lines) {
+        if (direction > 0) changes.push({ from: line.from, insert: unit });
+        else {
+          const spaces = (line.text.match(/^ */) || [""])[0].length;
+          const removeLength = line.text.startsWith("\t") ? 1 : Math.min(Math.max(1, Math.floor(EDITOR_CONFIG.tab.spaces)), spaces);
+          if (removeLength) changes.push({ from: line.from, to: line.from + removeLength, insert: "" });
+        }
+      }
+      if (!changes.length) return;
+      editorView.dispatch({ changes, scrollIntoView: true });
+      editorView.focus();
+    }
+    function applyLinePrefix(prefix) {
+      const changes = selectedLines().map(line => ({ from: line.from, insert: prefix }));
+      editorView.dispatch({ changes });
+      editorView.focus();
+    }
+    function wrapSelection(before, after = before, placeholder = "text") {
+      const { from, to } = editorView.state.selection.main;
+      const selected = editorView.state.sliceDoc(from, to) || placeholder;
+      editorView.dispatch({ changes: { from, to, insert: before + selected + after }, selection: { anchor: from + before.length, head: from + before.length + selected.length } });
+      editorView.focus();
+    }
+    $("#indentButton").addEventListener("click", () => { if (!indentGestureUsed) indentSelection(1); indentGestureUsed = false; });
+    let indentTouchStart = null;
+    let indentGestureUsed = false;
+    $("#indentButton").addEventListener("touchstart", event => { const t = event.changedTouches[0]; indentTouchStart = { x: t.clientX, y: t.clientY }; indentGestureUsed = false; }, { passive: true });
+    $("#indentButton").addEventListener("touchend", event => {
+      if (!indentTouchStart) return;
+      const t = event.changedTouches[0];
+      const dx = t.clientX - indentTouchStart.x;
+      const dy = t.clientY - indentTouchStart.y;
+      indentTouchStart = null;
+      if (Math.abs(dx) > 18 && Math.abs(dx) > Math.abs(dy)) { event.preventDefault(); indentGestureUsed = true; indentSelection(dx > 0 ? 1 : -1); }
+    }, { passive: false });
+    $("#indentButton").addEventListener("contextmenu", event => { event.preventDefault(); indentSelection(-1); });
+    $("#boldButton").addEventListener("click", () => wrapSelection("*"));
+    $("#italicButton").addEventListener("click", () => wrapSelection("_"));
+    $("#headingButton").addEventListener("click", () => applyLinePrefix("#"));
+    $("#quoteButton").addEventListener("click", () => applyLinePrefix("> "));
+    $("#listButton").addEventListener("click", () => applyLinePrefix("- "));
+    $("#codeButton").addEventListener("click", () => wrapSelection("`"));
+    $("#linkButton").addEventListener("click", () => wrapSelection("[", "](https://)"));
+    $("#hrButton").addEventListener("click", () => { const pos = editorView.state.selection.main.head; editorView.dispatch({ changes: { from: pos, insert: "\n---\n" }, selection: { anchor: pos + 5 } }); editorView.focus(); });
+    $("#unorderedListButton").addEventListener("click", () => applyLinePrefix("- "));
+    $("#orderedListButton").addEventListener("click", () => applyLinePrefix("1. "));
+    installHistoryGesture($("#undoButton"), "undo");
+    installHistoryGesture($("#redoButton"), "redo");
+    const browserBarButton = $("#showBrowserBarButton");
+    function updateBrowserBarButton() {
+      browserBarButton.textContent = document.fullscreenElement ? "Show browser bar" : "Hide browser bar";
+    }
+    document.addEventListener("fullscreenchange", updateBrowserBarButton);
+    browserBarButton.addEventListener("click", async () => {
+      try {
+        if (document.fullscreenElement) {
+          await document.exitFullscreen();
+          updateStatus("Exited fullscreen; browser bar restored.");
+        } else if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+          updateStatus("Entered fullscreen. Tap 'Show browser bar' to exit.");
+        } else {
+          updateStatus("Fullscreen is not supported. Swipe down from the top to show the browser bar.", true);
+        }
+      } catch (error) { updateStatus(`The browser did not allow fullscreen: ${error.message}`, true); }
+      updateBrowserBarButton();
+    });
+    const moreTools = $("#moreTools");
+    function setMoreTools(open) {
+      moreTools.classList.toggle("open", open);
+    }
+    let settingsSwipe = null;
+    let suppressSettingsClick = false;
+    const dockSettingsButton = $("#dockSettingsButton");
+    dockSettingsButton.addEventListener("pointerdown", event => {
+      if (event.button !== 0 || settingsSwipe) return;
+      settingsSwipe = { pointerId: event.pointerId, startY: event.clientY };
+      dockSettingsButton.setPointerCapture?.(event.pointerId);
+    });
+    dockSettingsButton.addEventListener("pointerup", event => {
+      if (!settingsSwipe || settingsSwipe.pointerId !== event.pointerId) return;
+      const deltaY = event.clientY - settingsSwipe.startY;
+      settingsSwipe = null;
+      if (Math.abs(deltaY) < 24) return;
+      suppressSettingsClick = true;
+      setMoreTools(deltaY < 0);
+    });
+    const cancelSettingsSwipe = event => {
+      if (settingsSwipe?.pointerId === event.pointerId) settingsSwipe = null;
+    };
+    dockSettingsButton.addEventListener("pointercancel", cancelSettingsSwipe);
+    dockSettingsButton.addEventListener("lostpointercapture", cancelSettingsSwipe);
+    dockSettingsButton.addEventListener("click", () => {
+      if (suppressSettingsClick) { suppressSettingsClick = false; return; }
+      openSettingsPage();
+    });
+    $("#folderButton").disabled = !isDirectoryPickerAvailable && !("webkitdirectory" in fallbackFolder);
+    updateStatus(isDirectoryPickerAvailable ? "Choose a folder to get started." : "This browser only supports folder import and download saving.");
+    updateResumeBanner();
+    if (isDirectoryPickerAvailable) {
+      try {
+        const saved = await dbGet("lastWorkspace");
+        if (saved?.directoryHandle) {
+          directoryHandle = saved.directoryHandle;
+          restoreButton.hidden = false;
+          updateResumeBanner();
+          $("#resumeDescription").textContent = `${directoryHandle.name} / ${saved.currentPath || "No file selected"}`;
+          if (await verifyPermission(directoryHandle, true, false)) {
+            await restoreLastWorkspace();
+          } else {
+            updateStatus("Previous folder found. Tap 'Restore last folder' to grant access again.", false, true);
+          }
+        }
+      } catch (error) {
+        updateStatus(`Failed to read workspace recovery data: ${error.message}`, true);
+      }
+    }
+    window.editorDebug?.ready();
+  </script>
+</body>
+</html>
+
+<!--v0.28-->
