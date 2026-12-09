@@ -1,5 +1,7 @@
 {
-  "custom": {},
+  "custom": {
+    "fontFileName": "LXGWWenKaiGB-Medium.ttf"
+  },
   "defaults": {
     "symbolsEnabled": true,
     "symbols": {
